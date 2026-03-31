@@ -435,3 +435,4 @@
 {"error":"connect ECONNREFUSED 127.0.0.1:3306","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-03-25T09:45:44.524Z","username":"mahame"}
 {"error":"getaddrinfo ENOTFOUND core.ddin.rw","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-03-25T14:29:16.496Z","username":"staff"}
 {"error":"getaddrinfo ENOTFOUND core.ddin.rw","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-03-25T14:29:32.531Z","username":"liveagent"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-03-30T10:25:32.559Z","username":"cmahame"}

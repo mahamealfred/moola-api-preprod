@@ -107,7 +107,6 @@ app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 app.use("/api/agency", routes);
 app.use("/api/reports", reportRoutes);
 
-
 // Error handler
 app.use(errorHandler);
 
@@ -116,7 +115,7 @@ initializeScheduledJobs();
 
 // Graceful shutdown
 const gracefulShutdown = async () => {
-  logger.info('🔄 Received shutdown signal, closing server gracefully...');
+  logger.info('Received shutdown signal, closing server gracefully...');
   
   try {
     await sharedConfig.shutdown();

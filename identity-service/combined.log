@@ -6272,3 +6272,23 @@
 {"error":"getaddrinfo ENOTFOUND core.ddin.rw","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-03-25T14:29:16.496Z","username":"staff"}
 {"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-03-25T14:29:32.057Z"}
 {"error":"getaddrinfo ENOTFOUND core.ddin.rw","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-03-25T14:29:32.531Z","username":"liveagent"}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-03-28T22:01:13.421Z"}
+{"agentCategory":"Agent","level":"warn","message":"Successfully logged in","name":"Live Agent UAT","phoneNumber":null,"service":"identity-service","timestamp":"2026-03-28T22:01:13.972Z","userId":4}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-03-28T23:06:37.641Z"}
+{"agentCategory":"Agent","level":"warn","message":"Successfully logged in","name":"Live Agent UAT","phoneNumber":null,"service":"identity-service","timestamp":"2026-03-28T23:06:38.467Z","userId":4}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-03-30T09:17:18.949Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-03-30T09:17:19.656Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-03-30T09:18:06.774Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-03-30T09:18:07.137Z","userId":277}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-03-30T10:10:41.434Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-03-30T10:10:41.985Z","userId":277}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-03-30T10:25:30.189Z"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-03-30T10:25:32.559Z","username":"cmahame"}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-03-30T10:25:40.473Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-03-30T10:25:40.876Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-03-30T10:26:29.587Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-03-30T10:26:29.974Z","userId":277}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-03-30T11:35:44.213Z"}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-03-30T11:35:48.811Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-03-30T11:35:51.333Z","userId":277}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-03-30T11:35:51.877Z","userId":277}

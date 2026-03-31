@@ -233,6 +233,7 @@ export const validateBillEcobank = async (req, res) => {
             error: error?.response?.data || error.message,
         });
         if (error.response?.header?.responsecode) {
+            console.log("Error details:", error?.response?.data);
             return res.status(400).json(createErrorResponse('billing.payment_validation_failed', req.language, 400, {
                 code: error.response?.header?.responsecode,
                 apiMessage: error.response?.header?.responsemessage
