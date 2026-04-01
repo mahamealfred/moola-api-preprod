@@ -7825,3 +7825,16 @@
 {"level":"info","message":"Initializing scheduled transaction reports","service":"agency-service","timestamp":"2026-03-30T12:17:37.815Z"}
 {"dailyEvening":"Every day at 8:00 PM","dailyMorning":"Every day at 8:00 AM","hourly":"Every hour at :00","level":"info","message":"Scheduled jobs initialized successfully","service":"agency-service","timestamp":"2026-03-30T12:17:37.819Z"}
 {"level":"info","message":"Bill payment validation response","responseData":{"amount":0,"fee":0,"header":{"requestId":"A1774873061869","responsecode":"E55","responsemessage":"Error validating billpayment"}},"service":"agency-service","timestamp":"2026-03-30T12:17:46.051Z"}
+{"level":"info","message":"Initializing scheduled transaction reports","service":"agency-service","timestamp":"2026-03-31T09:04:17.119Z"}
+{"dailyEvening":"Every day at 8:00 PM","dailyMorning":"Every day at 8:00 AM","hourly":"Every hour at :00","level":"info","message":"Scheduled jobs initialized successfully","service":"agency-service","timestamp":"2026-03-31T09:04:17.123Z"}
+{"level":"info","message":"Initializing scheduled transaction reports","service":"agency-service","timestamp":"2026-03-31T09:10:00.638Z"}
+{"dailyEvening":"Every day at 8:00 PM","dailyMorning":"Every day at 8:00 AM","hourly":"Every hour at :00","level":"info","message":"Scheduled jobs initialized successfully","service":"agency-service","timestamp":"2026-03-31T09:10:00.643Z"}
+{"level":"info","message":"Initializing scheduled transaction reports","service":"agency-service","timestamp":"2026-03-31T09:10:49.468Z"}
+{"dailyEvening":"Every day at 8:00 PM","dailyMorning":"Every day at 8:00 AM","hourly":"Every hour at :00","level":"info","message":"Scheduled jobs initialized successfully","service":"agency-service","timestamp":"2026-03-31T09:10:49.471Z"}
+{"level":"info","message":"Initializing scheduled transaction reports","service":"agency-service","timestamp":"2026-03-31T09:11:06.396Z"}
+{"dailyEvening":"Every day at 8:00 PM","dailyMorning":"Every day at 8:00 AM","hourly":"Every hour at :00","level":"info","message":"Scheduled jobs initialized successfully","service":"agency-service","timestamp":"2026-03-31T09:11:06.400Z"}
+{"level":"info","message":"Hourly report cron job triggered","service":"agency-service","timestamp":"2026-03-31T12:00:00.736Z"}
+{"level":"info","message":"Starting hourly transaction report generation","service":"agency-service","timestamp":"2026-03-31T12:00:00.765Z"}
+{"level":"warn","message":"WhatsApp credentials not configured. Message not sent.","service":"agency-service","timestamp":"2026-03-31T12:00:01.189Z"}
+{"level":"info","message":"📊 *Hourly Transaction Report*\n⏰ 2026-03-31 13:00:00 - 2026-03-31 14:00:00\n\n📈 *Overall Statistics*\n• Total Transactions: 0\n• ✅ Successful: 0\n• ❌ Failed: 0\n• Success Rate: 0%\n\n💰 *Financial Summary*\n• Total Amount: 0 RWF\n• Success Amount: 0 RWF\n• Failed Amount: 0 RWF","phoneNumber":"250788123456","service":"agency-service","timestamp":"2026-03-31T12:00:01.191Z"}
+{"failed":0,"level":"info","message":"Hourly transaction report sent successfully","service":"agency-service","successful":0,"timestamp":"2026-03-31T12:00:01.197Z","total":0}

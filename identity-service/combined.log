@@ -6292,3 +6292,13 @@
 {"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-03-30T11:35:48.811Z"}
 {"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-03-30T11:35:51.333Z","userId":277}
 {"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-03-30T11:35:51.877Z","userId":277}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-01T11:41:47.300Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-01T11:41:47.875Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-01T11:42:08.038Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-01T11:42:08.371Z","userId":277}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-01T20:42:49.104Z"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-04-01T20:42:49.460Z","username":"cmahame"}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-01T20:43:30.996Z"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-04-01T20:43:31.398Z","username":"user1"}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-01T20:43:52.117Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-01T20:43:52.553Z","userId":277}

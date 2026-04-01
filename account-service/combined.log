@@ -3010,3 +3010,79 @@
 {"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-03-30T11:36:04.877Z"}
 {"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-03-30T12:11:37.580Z"}
 {"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-03-30T12:11:38.241Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T11:42:08.748Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T11:42:09.181Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T11:42:09.210Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T11:42:09.379Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T11:42:29.028Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T11:42:29.368Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T11:42:48.728Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T11:42:49.047Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T11:43:05.131Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T11:43:05.446Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T11:43:15.330Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T11:43:15.644Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T11:43:18.496Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T11:43:18.606Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T13:06:54.039Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T13:06:54.437Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T13:13:55.887Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T13:13:56.427Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T13:44:22.020Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T13:44:22.567Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T16:13:15.205Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T16:13:15.549Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T19:25:10.463Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T19:25:10.969Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T19:51:36.251Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T19:51:36.595Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T20:03:26.741Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T20:03:27.401Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T20:04:20.552Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T20:04:20.880Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T20:04:46.337Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T20:04:46.787Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T20:23:24.070Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T20:23:24.579Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T20:23:53.196Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T20:23:53.581Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T20:44:17.694Z"}
+{"level":"info","message":"Successfully retrieved Account Balance","service":"account-service","timestamp":"2026-04-01T20:44:18.081Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T20:46:09.667Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T20:46:10.001Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T20:48:27.195Z"}
+{"level":"info","message":"Successfully retrieved Account Balance","service":"account-service","timestamp":"2026-04-01T20:48:27.534Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T20:49:24.359Z"}
+{"level":"info","message":"Successfully retrieved Account Balance","service":"account-service","timestamp":"2026-04-01T20:49:24.699Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T20:49:26.657Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T20:49:26.817Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:01:52.825Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T21:01:53.166Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:03:37.593Z"}
+{"level":"info","message":"Successfully retrieved Account Balance","service":"account-service","timestamp":"2026-04-01T21:03:37.917Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:09:56.120Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T21:09:56.461Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:10:04.599Z"}
+{"level":"info","message":"Successfully retrieved Account Balance","service":"account-service","timestamp":"2026-04-01T21:10:04.972Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:10:11.649Z"}
+{"level":"info","message":"Successfully retrieved Account Balance","service":"account-service","timestamp":"2026-04-01T21:10:11.968Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:10:15.392Z"}
+{"level":"info","message":"Successfully retrieved Account Balance","service":"account-service","timestamp":"2026-04-01T21:10:15.513Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:10:17.942Z"}
+{"level":"info","message":"Successfully retrieved Account Balance","service":"account-service","timestamp":"2026-04-01T21:10:18.078Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:10:43.247Z"}
+{"level":"info","message":"Successfully retrieved Account Balance","service":"account-service","timestamp":"2026-04-01T21:10:43.576Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:11:32.811Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T21:11:33.131Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:11:36.477Z"}
+{"level":"info","message":"Successfully retrieved Account Balance","service":"account-service","timestamp":"2026-04-01T21:11:36.617Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:15:48.389Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T21:15:48.745Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:16:34.353Z"}
+{"level":"info","message":"Successfully retrieved Account Balance","service":"account-service","timestamp":"2026-04-01T21:16:34.727Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:19:38.337Z"}
+{"level":"warn","message":"Successfully get Account Balance","service":"account-service","timestamp":"2026-04-01T21:19:38.712Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:19:42.519Z"}
+{"level":"info","message":"Successfully retrieved Account Balance","service":"account-service","timestamp":"2026-04-01T21:19:42.630Z"}
+{"level":"info","message":"Get Account Balance endpoint hit...","service":"account-service","timestamp":"2026-04-01T21:20:01.366Z"}
+{"level":"info","message":"Successfully retrieved Account Balance","service":"account-service","timestamp":"2026-04-01T21:20:01.857Z"}

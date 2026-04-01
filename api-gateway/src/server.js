@@ -247,7 +247,7 @@ app.use(
 app.use(
   "/v1/thirdparty/collection",
   //validateToken,
-  proxy(process.env.DATACOLLECTION_SERVICE_URL, {
+  proxy(process.env.MOMOCOLLECTION_SERVICE_URL, {
     ...proxyOptions,
     proxyReqOptDecorator: (proxyReqOpts, srcReq) => {
       proxyReqOpts.headers["Content-Type"] = "application/json";
@@ -269,7 +269,7 @@ app.use(
     },
     userResDecorator: (proxyRes, proxyResData, userReq, userRes) => {
       logger.info(
-        `Response received from Data Collection service: ${proxyRes.statusCode}`
+        `Response received from Momo Collection service: ${proxyRes.statusCode}`
       );
 
       return proxyResData;

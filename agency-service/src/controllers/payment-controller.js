@@ -597,6 +597,7 @@ export const executeBillerPaymentFDI = async (req, res) => {
             //   ? generate20DigitToken()
             //   : null;
 
+   
             // Save log to DB
             await insertLogs(
                 response.data.id,            // transactionId

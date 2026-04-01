@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 import axios from "axios";
 import { bulkSmsPaymentServiceForCorporate, singleSmsPaymentServiceForCorporate } from "../services/smsService.js";
+import { calculateSmsCost } from "../utils/smsSegmentCalculator.js";
 import logger from "../utils/logger.js";
 import jwt from "jsonwebtoken";
 import { createResponse, createErrorResponse } from '@moola/shared';
@@ -53,10 +54,11 @@ export const ddinPindoBulkSmsPaymentForCorporate = async (req, res) => {
 
 
     const service_name = "Bulk_SMS";
-
-    const total_amount = 15 * recipients.length;
+    // Calculate SMS cost based on message and recipients
+    const { totalCost, segments, charsPerSegment } = calculateSmsCost(smsMessage, recipients.length);
+    const total_amount = totalCost;
     const total_recipients = recipients.length;
-    const description = `Bulk SMS Vending TX by Agent:${agent_name}, Total Recipients:${total_recipients}, Total SMS Per Recipient:1. Total Paid amount:${total_amount}`;
+    const description = `Bulk SMS Vending TX by Agent:${agent_name}, Total Recipients:${total_recipients}, Segments per Recipient:${segments}, Chars per Segment:${charsPerSegment}. Total Paid amount:${total_amount}`;
 
     
     if (!process.env.CYCLOS_URL) {
@@ -208,9 +210,11 @@ export const ddinPindoSingleSmsPaymentForCorporate = async (req, res) => {
     }
 
     const service_name = "Single_SMS";
-    const total_amount = 15; // Fixed amount for single SMS
+    // Calculate SMS cost for single recipient
+    const { totalCost, segments, charsPerSegment } = calculateSmsCost(smsMessage, 1);
+    const total_amount = totalCost;
     const total_recipients = 1;
-    const description = `Single SMS Vending TX by Agent:${agent_name}, Recipient:${recipient}, Total SMS:1. Total Paid amount:${total_amount}`;
+    const description = `Single SMS Vending TX by Agent:${agent_name}, Recipient:${recipient}, Segments:${segments}, Chars per Segment:${charsPerSegment}. Total Paid amount:${total_amount}`;
 
     if (!process.env.CYCLOS_URL) {
         logger.error("CYCLOS_URL is not defined in environment variables");
