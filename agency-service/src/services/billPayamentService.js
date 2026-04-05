@@ -263,15 +263,28 @@ export const ecobankBillPayamentService = async (
 
     logger.info("Bill payment response:", responseData);
 
+    // Transaction/logging variables
+    let transactionId = cyclosResp.data.id;
+    let status = "failed";
+    let thirdpart_status = responseData?.header?.responsecode;
+    let token = null;
+    let description = `${billerCode} payment - Customer ID: ${customerId} - Amount: ${amountFormatted}`;
+
     // Final check before sending response
     if (!isResponseSent(res)) {
       if (responseData?.header?.responsecode === "000") {
+        status = "successful";
+        await updateLogs(transactionId, status, thirdpart_status, token, description);
+        await updateTransfersTable(description, transactionId);
         return res.status(200).json({
           success: true,
           message: "Bill payment successful",
           data: responseData,
         });
       } else {
+        // Chargeback and log on failure
+        await updateLogs(transactionId, status, thirdpart_status, token, null);
+        await Chargeback(transactionId);
         return res.status(400).json({
           success: false,
           message: responseData?.header?.responsemessage || "Unknown error",
@@ -283,6 +296,15 @@ export const ecobankBillPayamentService = async (
     logger.error("Bill payment failed", {
       error: error?.response?.data || error.message,
     });
+
+    // Transaction/logging variables
+    let transactionId = error?.response?.data?.header?.transactionid || reqId;
+    let thirdpart_status = error?.response?.data?.header?.responsecode || error?.response?.status || "500";
+    let status = "failed";
+    let token = null;
+
+    await updateLogs(transactionId, status, thirdpart_status, token, null);
+    await Chargeback(transactionId);
 
     // Final check before sending error response
     if (!isResponseSent(res)) {

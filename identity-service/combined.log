@@ -6302,3 +6302,5 @@
 {"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-04-01T20:43:31.398Z","username":"user1"}
 {"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-01T20:43:52.117Z"}
 {"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-01T20:43:52.553Z","userId":277}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-02T09:47:49.447Z"}
+{"agentCategory":"Agent","level":"warn","message":"Successfully logged in","name":"Alfred Mahame","phoneNumber":"0789595309","service":"identity-service","timestamp":"2026-04-02T09:47:51.502Z","userId":58}

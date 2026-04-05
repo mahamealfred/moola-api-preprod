@@ -21,7 +21,7 @@ export const  getBillerCharge=async(amount,billerCode)=> {
   return match ? Number(match.customer_charges) : 0;
 }
 export const generateRequestId=() =>{
-    let id = 'A';
+    let id = 'D';
     for (let i = 0; i < 15; i++) {
         id += Math.floor(Math.random() * 10); 
     }
