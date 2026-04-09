@@ -5,7 +5,7 @@ import sequelize from '../db/config.js';
 // Configuration - move these to environment variables
 const AZAMPAY_AUTH_URL = process.env.AZAMPAY_AUTH_URL;
 const AZAMPAY_CHECKOUT_URL = process.env.AZAMPAY_CHECKOUT_URL;
-const AZAMPAY_APP_NAME = process.env.AZAMPAY_APP_NAME ;
+const AZAMPAY_APP_NAME = process.env.AZAMPAY_APP_NAME;
 const AZAMPAY_CLIENT_ID = process.env.AZAMPAY_CLIENT_ID;
 const AZAMPAY_CLIENT_SECRET = process.env.AZAMPAY_CLIENT_SECRET;
 
@@ -176,15 +176,15 @@ export const initiateMoneyCollection = async (collectionData) => {
     // For API/validation errors, save as 'failed'
     if (collectionData.referenceId) {
       try {
-        const isNetworkError = error.code === 'ENOTFOUND' || 
-                               error.code === 'EAI_AGAIN' || 
-                               error.code === 'ECONNREFUSED' || 
-                               error.code === 'ETIMEDOUT' ||
-                               error.message.includes('getaddrinfo') ||
-                               error.message.includes('ECONNRESET');
-        
+        const isNetworkError = error.code === 'ENOTFOUND' ||
+          error.code === 'EAI_AGAIN' ||
+          error.code === 'ECONNREFUSED' ||
+          error.code === 'ETIMEDOUT' ||
+          error.message.includes('getaddrinfo') ||
+          error.message.includes('ECONNRESET');
+
         const status = isNetworkError ? 'pending' : 'failed';
-        
+
         await storeMoneyCollectionTransaction({
           referenceId: collectionData.referenceId,
           operationReferenceId: null,

@@ -13,7 +13,8 @@ import { i18nManager, sharedConfig, loggerConfig } from "@moola/shared";
 import { startTransactionStatusChecker } from "./jobs/transactionStatusChecker.js";
 import swaggerUi from "swagger-ui-express";
 import swaggerDocument from "./docs/openapi.js";
-
+import createServiceFeeRouter from "./routes/serviceFee-routes.js";
+import createServiceFeeController from "./controllers/serviceFee-controller.js";
 dotenv.config();
 
 // Initialize shared configuration
@@ -117,9 +118,16 @@ app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 // app.use("/api/datacollection/auth", sensitiveEndpointsLimiter);
 
 // Routes
-
 app.use("/api/collection", notificationRouter);
 app.use("/api/thirdparty/collection", moneyCollectionRouter);
+
+
+
+// Use the already-initialized database instance from sharedConfig.init
+const sequelize = database;
+const serviceFeeController = createServiceFeeController(sequelize);
+const serviceFeeRouter = createServiceFeeRouter(serviceFeeController);
+app.use("/api/thirdparty/service-fee", serviceFeeRouter);
 
 // Error handler
 app.use(errorHandler);
