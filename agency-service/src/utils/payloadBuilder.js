@@ -531,6 +531,33 @@ export const buildEcobankStartimePayload = ({
   ]
 });
 
+//Startime
+export const buildEcobankCanalPlusPayload = ({
+  amount,
+  requestId,
+  ccy,
+  customerId,
+  clientPhone
+}) => ({
+  toMemberId: "142",
+  amount: amount,
+  transferTypeId: "127",
+  currencySymbol: "Rwf",
+  description: "Agency Banking Canal Plus Subscription",
+  customValues: [
+    {
+      internalName: "trans_id",
+      fieldId: "118",
+      value: requestId
+    },
+    {
+      internalName: "net_amount",
+      fieldId: "119",
+      value: amount
+    }
+  ]
+});
+
 
 //ECOBANK IREMBO PAY
 export const buildEcobankIremboPayPayload = ({

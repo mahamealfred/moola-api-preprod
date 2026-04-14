@@ -1,6 +1,6 @@
 import express from "express";
 import { getCustomerDetails, getEcoBankAccountBalance, validateExpressCashToken, validateIdentity } from "../controllers/account-controller.js";
-import { executeBillerPayment, executeBillPaymentEcoBank, getAllAgentTransactions, getBillerDetails, getBillerList, getBillers, getBillPaymentFee, getTransactionsById,  validateBillEcobank, validateBiller } from "../controllers/payment-controller.js";
+import { executeBillerPayment, executeBillPaymentEcoBank, getAllAgentTransactions, getBillerDetails, getBillerList, getBillers, getBillPaymentFee, getEcobankAirtimeBillers, getTransactionsById,  validateBillEcobank, validateBiller } from "../controllers/payment-controller.js";
 import { executeEcoCashIn, executeEcoCashOut, executeEcoCashOutExpressCashToken, openAccount } from "../controllers/banking-controller.js";
 import { loadTariffs } from "../utils/loadTariffs.js";
 import {  ddinPindoBulkSmsPaymentForCorporate, ddinPindoSingleSmsPaymentForCorporate } from "../controllers/smsController.js";
@@ -33,6 +33,7 @@ router.post("/thirdpartyagency/services/execute/single-sms",ddinPindoSingleSmsPa
 router.post("/eco/services/validate/biller",validateBillEcobank);
 router.post("/eco/services/biller-details",getBillerDetails);
 router.get("/eco/services/agent-billers",getBillers);
+router.get("/eco/services/airtime-billers",getEcobankAirtimeBillers);
 router.post("/eco/services/bill-payment-fee",getBillPaymentFee);
 router.post("/eco/services/execute-bill-payment",executeBillPaymentEcoBank);
 

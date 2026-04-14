@@ -6304,3 +6304,69 @@
 {"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-01T20:43:52.553Z","userId":277}
 {"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-02T09:47:49.447Z"}
 {"agentCategory":"Agent","level":"warn","message":"Successfully logged in","name":"Alfred Mahame","phoneNumber":"0789595309","service":"identity-service","timestamp":"2026-04-02T09:47:51.502Z","userId":58}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-05T19:23:36.744Z"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-04-05T19:23:37.608Z","username":"Mahame"}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-05T19:23:51.790Z"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-04-05T19:23:53.505Z","username":"User1"}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-05T19:28:58.957Z"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-04-05T19:28:59.564Z","username":"User1"}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-05T19:29:20.089Z"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-04-05T19:29:20.462Z","username":"Staff"}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-05T19:30:27.580Z"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-04-05T19:30:28.142Z","username":"Staff"}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-05T21:17:47.210Z"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-04-05T21:17:47.701Z","username":"Staff"}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-08T08:14:04.282Z"}
+{"agentCategory":"Agent","level":"warn","message":"Successfully logged in","name":"Alfred Mahame","phoneNumber":"0789595309","service":"identity-service","timestamp":"2026-04-08T08:14:04.892Z","userId":58}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-09T18:32:42.466Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-09T18:32:43.028Z","userId":277}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-09T18:32:58.247Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-09T18:32:58.723Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-10T07:24:46.912Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-10T07:24:47.724Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-10T07:56:50.079Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-10T07:56:50.455Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-10T08:14:21.417Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-10T08:14:21.897Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-10T10:14:27.191Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-10T10:14:28.715Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-10T10:33:18.172Z"}
+{"agentCategory":"Agent","level":"warn","message":"Successfully logged in","name":"Alfred Mahame","phoneNumber":"0789595309","service":"identity-service","timestamp":"2026-04-10T10:33:18.909Z","userId":58}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-10T17:43:59.352Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-10T17:44:00.141Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-10T18:01:06.486Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-10T18:01:06.939Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-10T18:09:53.147Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-10T18:09:53.545Z","userId":277}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-10T18:10:22.567Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-10T18:10:22.950Z","userId":277}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-10T18:10:37.497Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-10T18:10:37.915Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-10T18:12:44.205Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-10T18:12:44.633Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-10T18:33:58.348Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-10T18:33:58.906Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-10T19:48:20.935Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-10T19:48:21.564Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-13T07:46:14.815Z"}
+{"agentCategory":"Staff","level":"warn","message":"Successfully logged in","name":"Staff Group","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-13T07:46:15.657Z","userId":743}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-13T07:57:15.716Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-13T07:57:16.064Z","userId":277}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-13T08:06:45.370Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-13T08:06:45.758Z","userId":277}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-13T08:32:46.056Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-13T08:32:47.742Z","userId":277}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-13T09:59:00.777Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-13T09:59:02.635Z","userId":277}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-13T11:17:04.665Z"}
+{"agentCategory":"TCP","level":"warn","message":"Successfully logged in","name":"Mahame Alfred","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-13T11:17:06.541Z","userId":1035}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-13T11:19:17.642Z"}
+{"agentCategory":"TCP","level":"warn","message":"Successfully logged in","name":"Mahame Alfred","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-13T11:19:18.408Z","userId":1035}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-13T11:22:42.324Z"}
+{"agentCategory":"TCP","level":"warn","message":"Successfully logged in","name":"Mahame Alfred","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-13T11:22:45.081Z","userId":1035}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-13T11:23:19.595Z"}
+{"agentCategory":"TCP","level":"warn","message":"Successfully logged in","name":"Mahame Alfred","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-13T11:23:20.348Z","userId":1035}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-13T15:47:22.090Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-13T15:47:22.757Z","userId":277}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-04-13T15:54:32.755Z"}
+{"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"DDIN CORPORATE USER","phoneNumber":null,"service":"identity-service","timestamp":"2026-04-13T15:54:33.285Z","userId":277}

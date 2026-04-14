@@ -9,7 +9,7 @@ import { insertLogs, selectAllLogs, selectTransactionById } from '../utils/logsD
 import { getBillerCharge } from '../utils/helper.js';
 import jwt from "jsonwebtoken";
 import { createResponse, createErrorResponse } from '@moola/shared';
-import { buildAirtimePayload, buildEcobankElecticityPayload, buildEcobankIremboPayPayload, buildEcobankRNITPayPayload, buildEcobankStartimePayload, buildEcobankWasacPayload, buildElecticityPayload, buildGenericBillerPayload, buildRRABillerPayload, buildRRAEcobankBillerPayload, buildStartimePayload } from '../utils/payloadBuilder.js';
+import { buildAirtimePayload, buildEcobankCanalPlusPayload, buildEcobankElecticityPayload, buildEcobankIremboPayPayload, buildEcobankRNITPayPayload, buildEcobankStartimePayload, buildEcobankWasacPayload, buildElecticityPayload, buildGenericBillerPayload, buildRRABillerPayload, buildRRAEcobankBillerPayload, buildStartimePayload } from '../utils/payloadBuilder.js';
 import { ecobankBillPayamentService, fdiBillPayamentService } from '../services/billPayamentService.js';
 import https from "https";
 dotenv.config();
@@ -34,7 +34,7 @@ export const validateBiller = async (req, res) => {
     // Billers that go through FDI
     const fdiBillers = ['tax', 'airtime', 'paytv', 'electricity'];
     // Billers that go through FDI
-    const ecoBillers = ['RRA', 'RWANDA_WASAC', 'IREMBOPAY', 'EUCL_ERW', 'ELEC', 'STTV', 'RNIT', 'GTP-LOAD'];
+    const ecoBillers = ['RRA', 'RWANDA_WASAC', 'IREMBOPAY', 'EUCL_ERW', 'ELEC', 'STTV', 'RNIT', 'GTP-LOAD','CANALPLUS'];
     try {
         if (fdiBillers.includes(billerCode)) {
 
@@ -185,7 +185,7 @@ export const validateBillEcobank = async (req, res) => {
         formData: [
             {
                 fieldName: 'EMAIL',
-                fieldValue: 'osei@gmail.com', // Can be made dynamic if needed
+                fieldValue: 'mahamealfred@gmail.com', // Can be made dynamic if needed
             },
             {
                 fieldName: 'CUSTOMERID',
@@ -270,7 +270,7 @@ export const executeBillerPayment = async (req, res) => {
     // Billers that go through FDI
     const fdiBillers = ['tax', 'airtime', 'paytv', 'electricity'];
     // Billers that go through FDI
-    const ecoBillers = ['RRA', 'RWANDA_WASAC', 'EUCL_ERW', 'IREMBOPAY', 'ELEC', 'STTV', 'RNIT', 'GTP-LOAD'];
+    const ecoBillers = ['RRA', 'RWANDA_WASAC', 'EUCL_ERW', 'IREMBOPAY', 'ELEC', 'STTV', 'RNIT', 'GTP-LOAD','CANALPLUS'];
     try {
         if (fdiBillers.includes(billerCode)) {
 
@@ -328,7 +328,7 @@ export const executeBillPaymentEcoBank = async (req, res) => {
 
     const authHeader = req.headers["authorization"];
     const token = authHeader && authHeader.split(" ")[1];
-    
+
     if (!token) {
         logger.warn("Missing authorization token");
         return res.status(401).json({
@@ -336,9 +336,9 @@ export const executeBillPaymentEcoBank = async (req, res) => {
             message: "Missing authorization token. Please log in again.",
         });
     }
-    
+
     let decodedToken = decodeToken(token);
-    
+
     if (!decodedToken) {
         logger.warn("Invalid or malformed token");
         return res.status(401).json({
@@ -346,7 +346,7 @@ export const executeBillPaymentEcoBank = async (req, res) => {
             message: "Invalid or malformed token. Please log in again.",
         });
     }
-    
+
     const agentCategory = decodedToken.agentCategory;
     let agent_name = decodedToken.name || "UnknownAgent";
     let userAuth = decodedToken.userAuth || null;
@@ -372,13 +372,17 @@ export const executeBillPaymentEcoBank = async (req, res) => {
             : billerCode === "STTV"
                 ? buildEcobankStartimePayload({ amount, requestId, ccy, customerId, clientPhone })
                 : billerCode === "RWANDA_WASAC"
-                    ? buildEcobankWasacPayload({ amount, requestId, ccy, customerId, clientPhone , agentCategory})
+                    ? buildEcobankWasacPayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
                     : billerCode === "IREMBOPAY"
-                        ? buildEcobankIremboPayPayload({ amount, requestId, ccy, customerId, clientPhone , agentCategory})
-                        : billerCode === "RNIT"
-                            ? buildEcobankRNITPayPayload({ amount, requestId, ccy, customerId, clientPhone,agentCategory })
+                        ? buildEcobankIremboPayPayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
+                        : 
+                        billerCode === "CANALPLUS"
+                        ? buildEcobankCanalPlusPayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
+                        :
+                        billerCode === "RNIT"
+                            ? buildEcobankRNITPayPayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
                             : billerCode === "RRA"
-                                ? buildRRAEcobankBillerPayload({ amount, requestId, ccy, customerId, clientPhone, netAmount,agentCategory })
+                                ? buildRRAEcobankBillerPayload({ amount, requestId, ccy, customerId, clientPhone, netAmount, agentCategory })
                                 : buildGenericBillerPayload({
                                     amount,
                                     requestId,
@@ -513,7 +517,7 @@ export const executeBillerPaymentFDI = async (req, res) => {
 
     const authHeader = req.headers["authorization"];
     const token = authHeader && authHeader.split(" ")[1];
-    
+
     if (!token) {
         logger.warn("Missing authorization token");
         return res.status(401).json({
@@ -521,9 +525,9 @@ export const executeBillerPaymentFDI = async (req, res) => {
             message: "Missing authorization token. Please log in again.",
         });
     }
-    
+
     let decodedToken = decodeToken(token);
-    
+
     if (!decodedToken) {
         logger.warn("Invalid or malformed token");
         return res.status(401).json({
@@ -531,7 +535,7 @@ export const executeBillerPaymentFDI = async (req, res) => {
             message: "Invalid or malformed token. Please log in again.",
         });
     }
-    
+
     const agentCategory = decodedToken.agentCategory;
     let agent_name = decodedToken.name || "UnknownAgent";
     let userAuth = decodedToken.userAuth || null;
@@ -559,7 +563,7 @@ export const executeBillerPaymentFDI = async (req, res) => {
                 : billerCode.toLowerCase() === "paytv"
                     ? buildStartimePayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
                     : billerCode.toLowerCase() === "tax"
-                        ? buildRRABillerPayload({ amount, requestId, ccy, customerId, clientPhone, netAmount, agentCategory})
+                        ? buildRRABillerPayload({ amount, requestId, ccy, customerId, clientPhone, netAmount, agentCategory })
                         : buildGenericBillerPayload({
                             amount,
                             requestId,
@@ -583,7 +587,7 @@ export const executeBillerPaymentFDI = async (req, res) => {
 
 
     try {
-          const response = await axios.request(config);
+        const response = await axios.request(config);
 
         logger.info("Biller payment response from core system", {
             status: response.status,
@@ -597,7 +601,7 @@ export const executeBillerPaymentFDI = async (req, res) => {
             //   ? generate20DigitToken()
             //   : null;
 
-   
+
             // Save log to DB
             await insertLogs(
                 response.data.id,            // transactionId
@@ -947,6 +951,73 @@ export const getBillers = async (req, res) => {
         });
     }
 };
+
+
+export const getEcobankAirtimeBillers = async (req, res) => {
+    const header = {
+        sourceCode: 'DDIN',
+        affcode: 'ERW',
+        requestId: 'A' + Date.now(),
+        agentcode: AGENT_CODE,
+        requesttype: 'VALIDATE',
+        sourceIp: '10.8.245.9',
+        channel: 'API',
+    };
+
+    const tokenString =
+        header.affcode +
+        header.requestId +
+        header.agentcode +
+        header.sourceCode +
+        header.sourceIp;
+
+    const requestToken = crypto.createHash('sha512').update(tokenString).digest('hex');
+    header.requestToken = requestToken;
+
+    const payload = { header };
+
+    const config = {
+        method: 'post',
+        maxBodyLength: Infinity,
+        url: 'https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/getairtimebillers',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        data: payload,
+    };
+
+    try {
+        const response = await axios.request(config);
+        const responseData = response.data;
+
+        logger.info('Fetched Ecobank airtime billers', { responseData });
+
+        if (responseData?.header?.responsecode === '000') {
+            return res.status(200).json({
+                success: true,
+                message: 'Ecobank airtime billers fetched successfully',
+                data: responseData,
+            });
+        } else {
+            return res.status(400).json({
+                success: false,
+                message: responseData?.header?.responsemessage,
+                code: responseData?.header?.responsecode,
+            });
+        }
+    } catch (error) {
+        logger.error('Failed to fetch Ecobank airtime billers', {
+            error: error?.response?.data || error.message,
+        });
+
+        return res.status(500).json({
+            success: false,
+            message: 'Internal server error',
+            error: error?.response?.data || error.message,
+        });
+    }
+};
+
 
 
 // Get Bill Payment Fee

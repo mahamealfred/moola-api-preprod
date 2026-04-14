@@ -79,6 +79,25 @@ export const fdiBillPayamentService = async (
     let id = response.data.id;
     let description = null;
 
+    // Insert transaction status log for tax and other billers
+    // (mimic the pattern in payment-controller.js)
+    await import('../utils/logsData.js').then(({ insertLogs }) =>
+      insertLogs(
+        transactionId, // transactionId
+        null, // thirdpart_status
+        'Payment processed', // description
+        amount,
+        0, // customer_charge (adjust if needed)
+        agent_id,
+        agent_name,
+        'pending', // status
+        billerCode,
+        requestId,
+        customerId,
+        null // token
+      )
+    );
+
     if (resp.status === 202) {
       // Start continuous polling with timeout protection
       let status = "failed";
@@ -104,7 +123,7 @@ export const fdiBillPayamentService = async (
           status = "successful";
           token = billerCode.toLowerCase() === "electricity" ? responseData.data.data.spVendInfo.voucher : null;
           units = billerCode.toLowerCase() === "electricity" ? responseData.data.data.spVendInfo.units : null;
-          description = `${billerCode} payment - Customer ID: ${customerId} - Amount: ${amount}${units ? ` - Units: ${units}` : ''}${token ? ` - Token: ${token}` : ''}`.trim();
+          description = `${billerCode} Payment - Customer ID: ${customerId} - Amount: ${amount}${units ? ` - Units: ${units}` : ''}${token ? ` - Token: ${token}` : ''}`.trim();
           await updateLogs(transactionId, status, thirdpart_status, token, description);
           await updateTransfersTable(description, id);
           // Final check before sending response
@@ -257,6 +276,7 @@ export const ecobankBillPayamentService = async (
     data: payload,
   };
 
+  console.log("Initiating Ecobank bill payment with payload:", payload);
   try {
     const axiosResponse = await axios.request(config);
     const responseData = axiosResponse.data;

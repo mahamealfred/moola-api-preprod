@@ -2,6 +2,7 @@ import dotenv from "dotenv";
 import axios from "axios";
 import { bulkSmsPaymentServiceForCorporate, singleSmsPaymentServiceForCorporate } from "../services/smsService.js";
 import { calculateSmsCost } from "../utils/smsSegmentCalculator.js";
+import { getSmsFeeForAgent } from "../utils/smsFeeHelper.js";
 import logger from "../utils/logger.js";
 import jwt from "jsonwebtoken";
 import { createResponse, createErrorResponse } from '@moola/shared';
@@ -54,9 +55,15 @@ export const ddinPindoBulkSmsPaymentForCorporate = async (req, res) => {
 
 
     const service_name = "Bulk_SMS";
-    // Calculate SMS cost based on message and recipients
-    const { totalCost, segments, charsPerSegment } = calculateSmsCost(smsMessage, recipients.length);
-    const total_amount = totalCost;
+    // Calculate SMS cost based on agent's SMS fee
+    let smsFee = 15;
+    try {
+        smsFee = await getSmsFeeForAgent(agent_id);
+    } catch (e) {
+        logger.warn("Failed to fetch SMS fee for agent, using default", { agent_id, error: e.message });
+    }
+    const { segments, charsPerSegment } = calculateSmsCost(smsMessage, recipients.length);
+    const total_amount = segments * smsFee * recipients.length;
     const total_recipients = recipients.length;
     const description = `Bulk SMS Vending TX by Agent:${agent_name}, Total Recipients:${total_recipients}, Segments per Recipient:${segments}, Chars per Segment:${charsPerSegment}. Total Paid amount:${total_amount}`;
 
@@ -210,9 +217,15 @@ export const ddinPindoSingleSmsPaymentForCorporate = async (req, res) => {
     }
 
     const service_name = "Single_SMS";
-    // Calculate SMS cost for single recipient
-    const { totalCost, segments, charsPerSegment } = calculateSmsCost(smsMessage, 1);
-    const total_amount = totalCost;
+    // Calculate SMS cost for single recipient using agent's SMS fee
+    let smsFee = 15;
+    try {
+        smsFee = await getSmsFeeForAgent(agent_id);
+    } catch (e) {
+        logger.warn("Failed to fetch SMS fee for agent, using default", { agent_id, error: e.message });
+    }
+    const { segments, charsPerSegment } = calculateSmsCost(smsMessage, 1);
+    const total_amount = segments * smsFee;
     const total_recipients = 1;
     const description = `Single SMS Vending TX by Agent:${agent_name}, Recipient:${recipient}, Segments:${segments}, Chars per Segment:${charsPerSegment}. Total Paid amount:${total_amount}`;
 

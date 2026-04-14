@@ -277,6 +277,38 @@ app.use(
   })
 );
 
+app.use(
+  "/v1/thirdparty/service-fee",
+  //validateToken,
+  proxy(process.env.MOMOCOLLECTION_SERVICE_URL, {
+    ...proxyOptions,
+    proxyReqOptDecorator: (proxyReqOpts, srcReq) => {
+      proxyReqOpts.headers["Content-Type"] = "application/json";
+      // Forward authentication headers to collection-service
+      if (srcReq.headers["x-api-key"]) {
+        proxyReqOpts.headers["x-api-key"] = srcReq.headers["x-api-key"];
+      }
+      if (srcReq.headers["authorization"]) {
+        proxyReqOpts.headers["authorization"] = srcReq.headers["authorization"];
+      }
+      if (srcReq.headers["x-signature"]) {
+        proxyReqOpts.headers["x-signature"] = srcReq.headers["x-signature"];
+      }
+      // Ensure language header is forwarded
+      if (srcReq.language) {
+        proxyReqOpts.headers["x-language"] = srcReq.language;
+      }
+      return proxyReqOpts;
+    },
+    userResDecorator: (proxyRes, proxyResData, userReq, userRes) => {
+      logger.info(
+        `Response received from Momo Collection service: ${proxyRes.statusCode}`
+      );
+
+      return proxyResData;
+    },
+  })
+);
 
 //setting up proxy for our payment service agency prod
 app.use(

@@ -108,8 +108,9 @@ const checkTransactionStatus = async (operationReferenceId, provider) => {
  * @returns {Promise<Object>} - Credit response
  */
 const creditAgentFloatAccount = async (transaction) => {
+
   try {
-    const { referenceId, operationReferenceId, agentId, amount, currencyCode, provider, customerAccountNumber, customerName } = transaction;
+    const { referenceId, operationReferenceId, agentId, amount, currencyCode, provider, customerAccountNumber, customerName, requestPayload } = transaction;
 
     logger.info('Crediting agent float account', {
       referenceId,
@@ -117,9 +118,24 @@ const creditAgentFloatAccount = async (transaction) => {
       amount,
     });
 
+    // Extract transferTypeId from requestPayload.additionalProperties if present
+    let transferTypeId = 129;
+    try {
+      let parsedPayload = requestPayload;
+      if (typeof parsedPayload === 'string') {
+        parsedPayload = JSON.parse(parsedPayload);
+      }
+      if (parsedPayload && parsedPayload.additionalProperties && parsedPayload.additionalProperties.transferTypeId) {
+        transferTypeId = parsedPayload.additionalProperties.transferTypeId || 129;
+      }
+    } catch (e) {
+      logger.warn('Could not parse transferTypeId from requestPayload, using default 129', { referenceId });
+    }
+
     // Create Basic Auth
     const basicAuth = Buffer.from(`${TOPUPUSER_USERNAME}:${TOPUPUSER_PASS}`).toString('base64');
     let amountToCredit = amount - (amount * 0.015);
+    console.log('Amount to credit after 1.5% fee deduction', amountToCredit);
 
     // Build custom values for Cyclos
     const customValues = [
@@ -163,22 +179,22 @@ const creditAgentFloatAccount = async (transaction) => {
         fieldId: '104',
         value: 'Paid',
       },
-       {
-    internalName : "trans_id ",
-    fieldId : "85",
-    value : operationReferenceId || referenceId,
-        }
+      {
+        internalName : "trans_id ",
+        fieldId : "85",
+        value : operationReferenceId || referenceId,
+      }
     ];
 
     const payload = {
       toMemberId: agentId,
       amount: amountToCredit.toString(),
-      transferTypeId: '129',
+      transferTypeId: transferTypeId || 129,
       currencySymbol: currencyCode || 'Rwf',
       description: 'Corporate collection Top Up Payment',
       customValues,
     };
-
+console.log('Payload for crediting agent float account', payload);
     const response = await axios.post(
       `${CYCLOS_URL}/rest/payments/confirmMemberPayment`,
       payload,

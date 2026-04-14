@@ -626,3 +626,16 @@
 {"error":"read ECONNRESET","level":"error","message":"Bill payment validation failed","service":"agency-service","timestamp":"2026-04-02T12:16:10.563Z"}
 {"error":"read ECONNRESET","level":"error","message":"Bill payment validation failed","service":"agency-service","timestamp":"2026-04-02T12:16:23.375Z"}
 {"error":"read ECONNRESET","level":"error","message":"Bill payment validation failed","service":"agency-service","timestamp":"2026-04-02T12:16:27.452Z"}
+{"error":"read ECONNRESET","level":"error","message":"Bill payment failed","service":"agency-service","timestamp":"2026-04-10T10:34:16.869Z"}
+{"error":"read ECONNRESET","level":"error","message":"Bill payment failed","service":"agency-service","timestamp":"2026-04-10T10:34:51.365Z"}
+{"0":"R","1":"W","2":"A","3":"C","4":"D","5":"D","level":"error","message":"Validation routing failed: Bill cord not found","service":"agency-service","timestamp":"2026-04-10T11:24:51.579Z"}
+{"error":"read ECONNRESET","level":"error","message":"Bill payment validation failed","service":"agency-service","timestamp":"2026-04-10T11:26:47.591Z"}
+{"error":"read ECONNRESET","level":"error","message":"Bill payment validation failed","service":"agency-service","timestamp":"2026-04-10T11:27:01.391Z"}
+{"0":"R","1":"W","2":"A","3":"C","4":"D","5":"D","6":"t","level":"error","message":"Validation routing failed: Bill cord not found","service":"agency-service","timestamp":"2026-04-10T11:27:25.933Z"}
+{"error":"read ECONNRESET","level":"error","message":"Bill payment validation failed","service":"agency-service","timestamp":"2026-04-10T11:32:58.632Z"}
+{"error":"read ECONNRESET","level":"error","message":"Bill payment validation failed","service":"agency-service","timestamp":"2026-04-10T11:33:12.270Z"}
+{"error":"read ECONNRESET","level":"error","message":"Bill payment failed","service":"agency-service","timestamp":"2026-04-10T12:17:59.724Z"}
+{"error":"read ECONNRESET","level":"error","message":"Bill payment failed","service":"agency-service","timestamp":"2026-04-10T12:18:21.359Z"}
+{"error":"read ECONNRESET","level":"error","message":"Bill payment failed","service":"agency-service","timestamp":"2026-04-10T12:21:17.174Z"}
+{"error":"connect ECONNREFUSED 127.0.0.1:3306","level":"error","message":"Error getting transaction stats","service":"agency-service","timestamp":"2026-04-13T15:00:00.554Z"}
+{"error":"connect ECONNREFUSED 127.0.0.1:3306","level":"error","message":"Failed to send hourly report","service":"agency-service","timestamp":"2026-04-13T15:00:00.554Z"}

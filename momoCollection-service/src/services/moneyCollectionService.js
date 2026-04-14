@@ -86,18 +86,36 @@ export const initiateMoneyCollection = async (collectionData) => {
       throw new Error('Missing required fields: provider, customerAccountNumber, customerName, amount, referenceId');
     }
 
-    // Step 1: Get authentication token
+    // Step 1: Fetch transferTypeId (cyclosTransferTypeId) from service_fee table using agentId
+    let transferTypeId = null;
+    try {
+      const [serviceFeeRows] = await sequelize.query(
+        'SELECT cyclosTransferTypeId FROM service_fee WHERE agentId = ? LIMIT 1',
+        {
+          replacements: [agentId],
+          type: sequelize.QueryTypes.SELECT,
+        }
+      );
+      if (serviceFeeRows && serviceFeeRows.cyclosTransferTypeId) {
+        transferTypeId = serviceFeeRows.cyclosTransferTypeId;
+      }
+    } catch (err) {
+      logger.warn('Could not fetch transferTypeId from service_fee', { agentId, error: err.message });
+    }
+
+    // Step 2: Get authentication token
     logger.info('Initiating money collection', {
       provider,
       customerAccountNumber,
       amount,
       referenceId,
       agentId,
+      transferTypeId,
     });
 
     const authToken = await generateAuthToken();
 
-    // Step 2: Call checkout endpoint to initiate collection
+    // Step 3: Call checkout endpoint to initiate collection
     const checkoutPayload = {
       provider,
       merchantAccountNumber: customerAccountNumber,
@@ -105,13 +123,17 @@ export const initiateMoneyCollection = async (collectionData) => {
       currencyCode,
       amount: parseFloat(amount).toFixed(2),
       referenceId,
-      additionalProperties,
+      additionalProperties: {
+        ...additionalProperties,
+        transferTypeId,
+      },
     };
 
     logger.info('Calling Azampay checkout endpoint', {
       referenceId,
       provider,
       amount,
+      transferTypeId,
     });
 
     const checkoutResponse = await axios.post(
@@ -125,7 +147,7 @@ export const initiateMoneyCollection = async (collectionData) => {
       }
     );
 
-    // Step 3: Store the transaction in database
+    // Step 4: Store the transaction in database
     const operationReferenceId = checkoutResponse.data?.data?.properties?.ReferenceID || null;
     const status = checkoutResponse.data.success ? 'pending' : 'failed';
     const message = checkoutResponse.data.msg || checkoutResponse.data.message || '';
@@ -143,13 +165,14 @@ export const initiateMoneyCollection = async (collectionData) => {
       agentId,
       requestPayload: JSON.stringify(checkoutPayload),
       responsePayload: JSON.stringify(checkoutResponse.data),
-      additionalProperties: JSON.stringify(additionalProperties),
+      additionalProperties: JSON.stringify({ ...additionalProperties, transferTypeId }),
     });
 
     logger.info('Money collection request sent successfully', {
       referenceId,
       operationReferenceId,
       status,
+      transferTypeId,
     });
 
     return {
@@ -161,6 +184,7 @@ export const initiateMoneyCollection = async (collectionData) => {
         status,
         transactionMessage: message,
         response: checkoutResponse.data,
+        transferTypeId,
       },
     };
   } catch (error) {

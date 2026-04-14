@@ -214,3 +214,20 @@ CREATE TABLE `urubutopay_payment_notifications` (
   KEY `idx_urubutopay_notifications_reference` (`internal_transaction_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `service_fee` (
+    ID INT(11) NOT NULL AUTO_INCREMENT,
+    agentId VARCHAR(10) DEFAULT NULL,
+    agentName VARCHAR(50) DEFAULT NULL,
+    serviceName VARCHAR(20) DEFAULT NULL,
+    serviceCode VARCHAR(20) DEFAULT NULL,
+    cyclosTransferTypeId VARCHAR(20) DEFAULT NULL,
+    fee_type ENUM('AMOUNT', 'PERCENTAGE') NOT NULL,
+    fee_amount DECIMAL(10,2) NOT NULL,
+    date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (ID),
+    CONSTRAINT chk_fee_amount CHECK (
+        (fee_type = 'PERCENTAGE' AND fee_amount BETWEEN 0 AND 100)
+        OR
+        (fee_type = 'AMOUNT' AND fee_amount >= 0)
+    )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
