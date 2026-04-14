@@ -2,6 +2,10 @@ import dotenv from "dotenv";
 import axios from "axios";
 import { callPollEndpoint, Chargeback, generateFDIAccessToken, generateRequestId, generateRequestToken } from "../utils/helper.js";
 import { updateLogs, updateTransfersTable } from "../utils/logsData.js";
+
+// Dynamically import insertTransaction for main transaction table
+let insertTransaction;
+import('../utils/logsData.js').then(mod => { insertTransaction = mod.insertTransaction });
 import CryptoJS from 'crypto-js';
 import logger from "../utils/logger.js";
 
@@ -79,24 +83,7 @@ export const fdiBillPayamentService = async (
     let id = response.data.id;
     let description = null;
 
-    // Insert transaction status log for tax and other billers
-    // (mimic the pattern in payment-controller.js)
-    await import('../utils/logsData.js').then(({ insertLogs }) =>
-      insertLogs(
-        transactionId, // transactionId
-        null, // thirdpart_status
-        'Payment processed', // description
-        amount,
-        0, // customer_charge (adjust if needed)
-        agent_id,
-        agent_name,
-        'pending', // status
-        billerCode,
-        requestId,
-        customerId,
-        null // token
-      )
-    );
+
 
     if (resp.status === 202) {
       // Start continuous polling with timeout protection

@@ -2,6 +2,7 @@
 import sequelize from "../db/config.js";
 import TransactionStatus from "../models/TransactionStatus.js";
 import { format } from "date-fns";
+
 // Insert log entry
 export const insertLogs = async (
   transactionId,
@@ -257,5 +258,35 @@ export const updateTransfersTable = async (description, id) => {
   } catch (error) {
     console.error("Failed to update transfers table:", error.message);
     return false; // Return false if the update failed
+  }
+};
+
+// Insert transaction entry
+export const insertTransaction = async (
+  transactionId,
+  amount,
+  customerId,
+  agent_id,
+  agent_name,
+  billerCode,
+  status,
+  requestId,
+  description
+) => {
+  try {
+    await Transaction.create({
+      transactionId,
+      amount,
+      customerId,
+      agent_id,
+      agent_name,
+      billerCode,
+      status,
+      requestId,
+      description,
+    });
+    console.log("Data inserted into transactions");
+  } catch (error) {
+    console.error("Error inserting into transactions:", error.message);
   }
 };

@@ -1,3 +1,4 @@
+
 CREATE TABLE `RefreshTokens` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `token` VARCHAR(255) NOT NULL,
@@ -230,4 +231,15 @@ CREATE TABLE `service_fee` (
         OR
         (fee_type = 'AMOUNT' AND fee_amount >= 0)
     )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Table for SMS Sender IDs
+CREATE TABLE senderId (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  sender_id VARCHAR(50) NOT NULL UNIQUE,
+  name VARCHAR(100) NOT NULL,
+  description TEXT,
+  agent_id VARCHAR(50) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

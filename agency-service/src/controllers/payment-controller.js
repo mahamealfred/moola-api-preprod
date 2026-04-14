@@ -34,7 +34,7 @@ export const validateBiller = async (req, res) => {
     // Billers that go through FDI
     const fdiBillers = ['tax', 'airtime', 'paytv', 'electricity'];
     // Billers that go through FDI
-    const ecoBillers = ['RRA', 'RWANDA_WASAC', 'IREMBOPAY', 'EUCL_ERW', 'ELEC', 'STTV', 'RNIT', 'GTP-LOAD','CANALPLUS'];
+    const ecoBillers = ['RRA', 'RWANDA_WASAC', 'IREMBOPAY', 'EUCL_ERW', 'ELEC', 'STTV', 'RNIT', 'GTP-LOAD', 'CANALPLUS'];
     try {
         if (fdiBillers.includes(billerCode)) {
 
@@ -270,7 +270,7 @@ export const executeBillerPayment = async (req, res) => {
     // Billers that go through FDI
     const fdiBillers = ['tax', 'airtime', 'paytv', 'electricity'];
     // Billers that go through FDI
-    const ecoBillers = ['RRA', 'RWANDA_WASAC', 'EUCL_ERW', 'IREMBOPAY', 'ELEC', 'STTV', 'RNIT', 'GTP-LOAD','CANALPLUS'];
+    const ecoBillers = ['RRA', 'RWANDA_WASAC', 'EUCL_ERW', 'IREMBOPAY', 'ELEC', 'STTV', 'RNIT', 'GTP-LOAD', 'CANALPLUS'];
     try {
         if (fdiBillers.includes(billerCode)) {
 
@@ -375,23 +375,23 @@ export const executeBillPaymentEcoBank = async (req, res) => {
                     ? buildEcobankWasacPayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
                     : billerCode === "IREMBOPAY"
                         ? buildEcobankIremboPayPayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
-                        : 
-                        billerCode === "CANALPLUS"
-                        ? buildEcobankCanalPlusPayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
                         :
-                        billerCode === "RNIT"
-                            ? buildEcobankRNITPayPayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
-                            : billerCode === "RRA"
-                                ? buildRRAEcobankBillerPayload({ amount, requestId, ccy, customerId, clientPhone, netAmount, agentCategory })
-                                : buildGenericBillerPayload({
-                                    amount,
-                                    requestId,
-                                    ccy,
-                                    customerId,
-                                    clientPhone,
-                                    billerCode,
-                                    agentCategory
-                                });
+                        billerCode === "CANALPLUS"
+                            ? buildEcobankCanalPlusPayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
+                            :
+                            billerCode === "RNIT"
+                                ? buildEcobankRNITPayPayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
+                                : billerCode === "RRA"
+                                    ? buildRRAEcobankBillerPayload({ amount, requestId, ccy, customerId, clientPhone, netAmount, agentCategory })
+                                    : buildGenericBillerPayload({
+                                        amount,
+                                        requestId,
+                                        ccy,
+                                        customerId,
+                                        clientPhone,
+                                        billerCode,
+                                        agentCategory
+                                    });
 
     const config = {
         method: "post",
@@ -535,15 +535,15 @@ export const executeBillerPaymentFDI = async (req, res) => {
             message: "Invalid or malformed token. Please log in again.",
         });
     }
-
+    const normalizedBiller = billerCode.toLowerCase();
     const agentCategory = decodedToken.agentCategory;
     let agent_name = decodedToken.name || "UnknownAgent";
     let userAuth = decodedToken.userAuth || null;
     let agent_id = decodedToken.id || 0;
     let customer_charge = 0;
     let netAmount = findNetAmount(amount)
-    if (billerCode.toLowerCase() === "tax") {
-        customer_charge = getBillerCharge(amount, billerCode);
+    if (normalizedBiller === "tax") {
+        customer_charge = getBillerCharge(amount, normalizedBiller);
     }
 
     if (!process.env.CYCLOS_URL) {
@@ -556,13 +556,13 @@ export const executeBillerPaymentFDI = async (req, res) => {
     }
 
     const payload =
-        billerCode.toLowerCase() === "airtime"
+        normalizedBiller === "airtime"
             ? buildAirtimePayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
-            : billerCode.toLowerCase() === "electricity"
+            : normalizedBiller === "electricity"
                 ? buildElecticityPayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
-                : billerCode.toLowerCase() === "paytv"
+                : normalizedBiller === "paytv"
                     ? buildStartimePayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
-                    : billerCode.toLowerCase() === "tax"
+                    : normalizedBiller === "tax"
                         ? buildRRABillerPayload({ amount, requestId, ccy, customerId, clientPhone, netAmount, agentCategory })
                         : buildGenericBillerPayload({
                             amount,
@@ -594,44 +594,47 @@ export const executeBillerPaymentFDI = async (req, res) => {
             data: response.data,
         });
 
+
         if (response.status === 200) {
-            // Generate token if electricity
-            let electricityToken = null
-            // billerCode.toLowerCase() === "electricity"
-            //   ? generate20DigitToken()
-            //   : null;
+            let electricityToken = null;
 
+            try {
+                logger.info("Saving transaction log", {
+                    billerCode: normalizedBiller,
+                    requestId,
+                    amount
+                });
 
-            // Save log to DB
-            await insertLogs(
-                response.data.id,            // transactionId
-                null,                   // thirdpart_status
-                "Payment processed",         // description
-                amount,
-                customer_charge,
-                agent_id,                  // amount
-                agent_name,                  // agent_name
-                "pending",                  // status
-                billerCode,                   // service_name
-                requestId,                   // trxId
-                customerId,                  // customerId
-                electricityToken             // token
-            );
-            //call third-party endpoint
-            return await fdiBillPayamentService(req,
+                await insertLogs(
+                    response.data.id,
+                    null,
+                    "Payment processed",
+                    amount,
+                    customer_charge,
+                    agent_id,
+                    agent_name,
+                    "pending",
+                    normalizedBiller,
+                    requestId,
+                    customerId,
+                    electricityToken
+                );
+            } catch (err) {
+                logger.error("InsertLogs failed", err);
+            }
+
+            return await fdiBillPayamentService(
+                req,
                 res,
                 response,
                 amount,
-                billerCode,
+                normalizedBiller,
                 requestId,
                 customerId,
                 agent_name,
                 agent_id
-            )
-
-
+            );
         }
-
 
         return res.status(502).json({
             success: false,
