@@ -194,8 +194,7 @@ let description= `EcoCash Deposit - Amount: ${amount}, Sender: ${sendername}, Ph
     });
 
     if (response.status === 200) {
-      await ecoCashDepositService(req,res,response,description,agent_id)
-      
+      await ecoCashDepositService(req, res, response, description, agent_id, agent_name);
     }
 
     return res.status(502).json(createErrorResponse('banking.unexpected_response', req.language, 502));
@@ -351,7 +350,7 @@ export const executeEcoCashOutExpressCashToken = async (req, res) => {
 
   let agent_name = 'UnknownAgent';
   let userAuth = null;
- let userId=null;
+  let userId = null;
   try {
     const decodedToken = await new Promise((resolve, reject) =>
       jwt.verify(token, process.env.JWT_SECRET, (err, user) =>
@@ -360,6 +359,7 @@ export const executeEcoCashOutExpressCashToken = async (req, res) => {
     );
 
     userId = decodedToken.id;
+    agent_name = decodedToken.name || 'UnknownAgent';
     userAuth = decodedToken.userAuth;
   } catch (err) {
     logger.warn('Invalid token', { error: err.message });
@@ -395,8 +395,7 @@ export const executeEcoCashOutExpressCashToken = async (req, res) => {
     });
 
     if (response.status === 200) {
-       await expressCashTokenService(req,res,response,description,userId)
-      
+      await expressCashTokenService(req, res, response, description, userId, agent_name);
     }
 
     return res.status(502).json(createErrorResponse('banking.unexpected_response', req.language, 502));

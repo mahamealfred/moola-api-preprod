@@ -207,7 +207,8 @@ export const ecobankBillPayamentService = async (
   customerId,
   agent_name,
   agent_id,
-  email
+  email,
+  productCode
 ) => {
   // Early return if response already sent
   if (isResponseSent(res)) {
@@ -248,7 +249,7 @@ export const ecobankBillPayamentService = async (
       { fieldName: "Customer No/Smart Card No", fieldValue: customerId },
     ],
     billerCode,
-    productCode: billerCode,
+    productCode: productCode,
     amount: amountFormatted,
     ccy,
     subagent: agent_id,
@@ -283,11 +284,26 @@ export const ecobankBillPayamentService = async (
         status = "successful";
         await updateLogs(transactionId, status, thirdpart_status, token, description);
         await updateTransfersTable(description, transactionId);
+        // return res.status(200).json({
+        //   success: true,
+        //   message: "Bill payment successful",
+        //   data: responseData,
+        // });
+
         return res.status(200).json({
-          success: true,
-          message: "Bill payment successful",
-          data: responseData,
-        });
+              success: true,
+              message: "Your payment was successful.",
+              data: {
+                transactionId: cyclosResp.data.id,
+                requestId,
+                amount,
+                subagentCode: agent_id,
+                agentName: agent_name,
+                token: token,
+                units: "",
+                deliveryMethod: billerCode
+              },
+            });
       } else {
         // Chargeback and log on failure
         await updateLogs(transactionId, status, thirdpart_status, token, null);

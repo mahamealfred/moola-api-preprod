@@ -66,6 +66,19 @@ export const initiateCollection = async (req, res) => {
       agentName,
     });
 
+    const existingTransaction = await getMoneyCollectionByReferenceId(referenceId);
+    if (existingTransaction) {
+      logger.warn('Duplicate referenceId for money collection request', {
+        referenceId,
+        agentId,
+      });
+
+      return res.status(400).json({
+        success: false,
+        message: 'referenceId already exists',
+      });
+    }
+
     // Call service to initiate collection
     const result = await initiateMoneyCollection({
       provider,

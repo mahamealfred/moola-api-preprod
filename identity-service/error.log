@@ -1,0 +1,5 @@
+{"error":"notNull Violation: RefreshToken.agentCategory cannot be null","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-04-17T08:52:09.284Z","username":"tcp_broker"}
+{"error":"notNull Violation: RefreshToken.agentCategory cannot be null","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-04-17T08:54:00.615Z","username":"tcp_broker"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-06-06T08:04:09.818Z","username":"Mahame"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-06-06T08:45:49.946Z","username":"Mahame"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-06-06T10:46:31.486Z","username":"Mahame"}

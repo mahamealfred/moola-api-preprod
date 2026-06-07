@@ -149,8 +149,8 @@ export const getCustomerDetails = async (req, res) => {
   // Generate these variables first
   const requestId = generateRequestId();
   const sourceIp = req.ip || req.connection.remoteAddress; // Make sure to get sourceIp
-  const requestToken = generateRequestToken(AFFCODE, requestId, AGENT_CODE, SOURCE_CODE, sourceIp);
-
+  const requestToken = generateRequestToken(AFFCODE, requestId, AGENT_CODE, SOURCE_CODE, SOURCE_IP);
+console.log("Generated request token:", requestToken);
   // Then create the header object
   const header = {
     sourceCode: SOURCE_CODE,
@@ -187,26 +187,31 @@ export const getCustomerDetails = async (req, res) => {
     logger.info("Received response", responseData);
 
     if (responseData?.header?.responsecode === "000") {
-      return res.status(200).json(createResponse(true, 'banking.customer_details_retrieved', responseData, req.language));
+      return res.status(200).json(createResponse(true, 'banking.customer_details_retrieved',
+       {
+        customerName: responseData?.customername,
+        customerAccount: accountno,
+        requestId: header.requestId
+       }, req.language));
     } else {
       logger.error("Validation failed", responseData?.header);
-      return res.status(400).json(createErrorResponse('validation.failed', req.language, 400, {
-        code: responseData?.header?.responsecode,
-        apiMessage: responseData?.header?.responsemessage
-      }));
+      return res.status(400).json({
+        success: false,
+        message: responseData?.header?.responsemessage || 'Validation failed',
+        statusCode: 400,
+        data: null
+      });
     }
   } catch (error) {
     logger.error("Request failed", error?.response?.data || error.message);
-    return res.status(500).json(createErrorResponse('common.server_error', req.language, 500, {
-      error: error?.response?.data || error.message
-    }));
+    return res.status(500).json(createErrorResponse('common.server_error', req.language, 500));
   }
 };
 export const validateExpressCashToken = async (req, res) => {
   const { cashToken, amount } = req.body;
 
   // Input validation
-  if (!cashToken || !amount) {
+  if (!cashToken ) {
     return res.status(400).json(createErrorResponse('validation.missing_cash_token_amount', req.language, 400));
   }
 
@@ -227,6 +232,8 @@ export const validateExpressCashToken = async (req, res) => {
     const ccy = "RWF";
     const transactionTokenString =
       SOURCE_IP + reqId + AGENT_CODE + ccy + "6775009514" + amountFormatted + PIN;
+      
+      console.log("Transaction token string:", transactionTokenString);
     const transactionToken = CryptoJS.SHA512(transactionTokenString).toString();
 
     const header = {
@@ -249,12 +256,13 @@ export const validateExpressCashToken = async (req, res) => {
 
     const config = {
       method: "post",
-      url: "https://devtuat.ecobank.com/agencybanking/services/thirdpartyagencybanking/validatetoken",
+      url: "https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/validatetoken",
       maxBodyLength: Infinity,
       headers: { "Content-Type": "application/json" },
       data: payload,
     };
 
+    console.log("Request payload:", payload);
     logger.info("Sending request to Ecobank API", { requestId: header.requestId });
 
     const response = await axios.request(config);
@@ -263,18 +271,26 @@ export const validateExpressCashToken = async (req, res) => {
     logger.info("Received response from Ecobank API", responseData);
 
     if (responseData?.header?.responsecode === "000") {
-      return res.status(200).json(createResponse(true, 'banking.customer_details_retrieved', responseData, req.language));
+      return res.status(200).json(createResponse(true, 'banking.customer_details_retrieved', {
+        senderName: responseData?.sendername,
+        ccy:responseData?.ccy,
+        charge: responseData?.charge,
+        requestId: responseData?.header?.requestId,
+        tokenstatus: responseData?.tokenstatus
+      }, req.language));
     } else {
       logger.error("Validation failed", responseData?.header);
-      return res.status(400).json(createErrorResponse('validation.failed', req.language, 400, {
-        code: responseData?.header?.responsecode,
-        apiMessage: responseData?.header?.responsemessage
-      }));
+      console.log("Validation failed details:", responseData?.header);
+      return res.status(400).json({
+        success: false,
+        message: responseData?.header?.responsemessage || 'Token validation failed',
+        statusCode: 400,
+        data: null
+      });
     }
   } catch (error) {
     logger.error("Request failed", error?.response?.data || error.message);
-    return res.status(500).json(createErrorResponse('common.server_error', req.language, 500, {
-      error: error?.response?.data || error.message,
-    }));
+    console.log("Error details:", error?.response?.data || error.message);
+    return res.status(500).json(createErrorResponse('common.server_error', req.language, 500));
   }
 };

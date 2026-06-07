@@ -1,6 +1,7 @@
 import axios from "axios";
 import logger from "../utils/logger.js";
-import { generateRequestId, generateRequestToken } from "../utils/helper.js";
+import { generateRequestId, generateRequestToken, Chargeback } from "../utils/helper.js";
+import { insertLogs, updateTransfersTable } from "../utils/logsData.js";
 import dotenv from "dotenv";
 import CryptoJS from "crypto-js";
 
@@ -20,7 +21,8 @@ export const ecoCashDepositService = async (
   res,
   responseCyclos,
   description,
-  agent_id
+  agent_id,
+  agent_name
 ) => {
   // Early return if response already sent
   if (res.headersSent) {
@@ -104,24 +106,57 @@ export const ecoCashDepositService = async (
 
     logger.info("EcoCash deposit response:", responseData);
 
+    const transactionId = responseCyclos?.data?.id;
+    const thirdpart_status = responseData?.header?.responsecode;
+
     if (responseData?.header?.responsecode === "000") {
+      await insertLogs(
+        transactionId,
+        thirdpart_status,
+        description,
+        amountFormatted,
+        0,
+        agent_id,
+        agent_name,
+        "successful",
+        "Ecobank Deposit",
+        reqId,
+        senderaccount,
+        null
+      );
+      await updateTransfersTable(description, transactionId);
+
       return res.status(200).json({
         success: true,
         message: "Cash deposit successful",
         data: {
-          transactionId: responseCyclos?.data?.id,
+          transactionId,
           amount: amountFormatted,
           description,
           ecoResponse: responseData,
         },
       });
     } else {
+      await insertLogs(
+        transactionId,
+        thirdpart_status,
+        description,
+        amountFormatted,
+        0,
+        agent_id,
+        agent_name,
+        "failed",
+        "Ecobank Deposit",
+        reqId,
+        senderaccount,
+        null
+      );
+      await Chargeback(transactionId);
+
       return res.status(400).json({
         success: false,
-        message:
-          responseData?.header?.responsemessage || "Cash deposit failed",
+        message: responseData?.header?.responsemessage || "Cash deposit failed",
         code: responseData?.header?.responsecode,
-        payload
       });
     }
   } catch (error) {

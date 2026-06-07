@@ -22,19 +22,19 @@ const loginService = async (req, res, username, password) => {
         
         // Extract agent category and phone number from customValues
         const customValues = response.data.customValues || [];
-        let agentCategory = null;
-        let phoneNumber = null;
+        let agentCategory = "broker";
+        let phoneNumber = "";
 
-        customValues.forEach(field => {
-            if (field.internalName === 'agent_category') {
-                agentCategory = field.value;
-            }
-            if (field.internalName === 'Phone_User_ID') {
-                phoneNumber = field.value;
-            }
-        });
+        // Only process if customValues exists and has items
+        if (customValues.length > 0) {
+            const categoryField = customValues.find(field => field.internalName === 'agent_category');
+            const phoneField = customValues.find(field => field.internalName === 'Phone_User_ID');
+            
+            agentCategory = categoryField?.value || "";
+            phoneNumber = phoneField?.value || "";
+        }
 
-        const { accessToken, refreshToken } = await generateTokens(token, id, name,username,agentCategory);
+        const { accessToken, refreshToken } = await generateTokens(token, id, name, username, agentCategory);
 
         logger.warn("Successfully logged in", { 
             userId: id, 

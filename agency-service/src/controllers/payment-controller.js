@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import logger from '../utils/logger.js';
 import dotenv from 'dotenv';
 import CryptoJS from 'crypto-js';
-import { billercategories, decodeToken, findNetAmount, generateRequestId } from '../utils/helper.js';
+import { billercategories, decodeToken, findNetAmount, generateRequestId, generateRequestToken } from '../utils/helper.js';
 import { generateFDIAccessToken } from '../utils/helper.js';
 import { insertLogs, selectAllLogs, selectTransactionById } from '../utils/logsData.js';
 import { getBillerCharge } from '../utils/helper.js';
@@ -19,6 +19,9 @@ const AGENT_CODE = process.env.AGENT_CODE;
 const PIN = process.env.AGENT_PIN;
 const AFFCODE = 'ERW';
 const SOURCE_CODE = 'DDIN';
+const SOURCE_IP = "10.8.245.9"; // Consistent source IP for EcoCash
+const CHANNEL = "API"; // Changed from "MOBILE" to "API" for consistency
+const AGENT_ACCOUNT = process.env.AGENT_ACCOUNT_CASH_OUT;
 
 const agent = new https.Agent({
     rejectUnauthorized: false,  // WARNING: disables SSL verification
@@ -161,25 +164,45 @@ export const validateBillEcobank = async (req, res) => {
         return res.status(400).json(createErrorResponse('validation.missing_biller_fields', req.language, 400));
     }
 
-    const header = {
-        sourceCode: 'DDIN',
-        affcode: 'ERW',
-        requestId: 'A' + Date.now(),
+    // const header = {
+    //     sourceCode: 'DDIN',
+    //     affcode: 'ERW',
+    //     requestId: 'D' + Date.now(),
+    //     agentcode: AGENT_CODE,
+    //     requesttype: 'VALIDATE',
+    //     sourceIp: '10.8.245.9',
+    //     channel: 'API',
+    // };
+
+    // const tokenString =
+    //     header.affcode +
+    //     header.requestId +
+    //     header.agentcode +
+    //     header.sourceCode +
+    //     header.sourceIp;
+
+        
+    // const requestToken = crypto.createHash('sha512').update(tokenString).digest('hex');
+    // header.requestToken = requestToken;
+
+
+
+      const requestId = generateRequestId();
+      const sourceIp = req.ip || req.connection.remoteAddress; // Make sure to get sourceIp
+      const requestToken = generateRequestToken(AFFCODE, requestId, AGENT_CODE, SOURCE_CODE, SOURCE_IP);
+    console.log("Generated request token:", requestToken);
+      // Then create the header object
+      const header = {
+        sourceCode: SOURCE_CODE,
+        affcode: AFFCODE,
+        requestId: requestId, // Use the already declared variable
         agentcode: AGENT_CODE,
+        requestToken: requestToken, // Use the already declared variable
         requesttype: 'VALIDATE',
-        sourceIp: '10.8.245.9',
-        channel: 'API',
-    };
-
-    const tokenString =
-        header.affcode +
-        header.requestId +
-        header.agentcode +
-        header.sourceCode +
-        header.sourceIp;
-
-    const requestToken = crypto.createHash('sha512').update(tokenString).digest('hex');
-    header.requestToken = requestToken;
+        sourceIp: SOURCE_IP, // Make sure sourceIp is defined
+        channel: CHANNEL,
+      };
+    
 
     const payload = {
         formData: [
@@ -212,6 +235,8 @@ export const validateBillEcobank = async (req, res) => {
         httpsAgent: agent
     };
 
+    console.log("Validation request payload:", payload);
+
     try {
         const response = await axios.request(config);
         const responseData = response.data;
@@ -219,8 +244,19 @@ export const validateBillEcobank = async (req, res) => {
         logger.info('Bill payment validation response', { responseData });
 
         if (responseData?.header?.responsecode === '000') {
-            return res.status(200).json(createResponse(true, 'billing.payment_validated_successfully', responseData, req.language));
+            console.log("Validation successful response:", responseData);
+              return res.status(200).json(createResponse(true, 'billing.details_validated_successfully', {
+                productId: billerCode,
+                productName: productCode,
+                customerId: customerId,
+                customerName: responseData.beneficiaryname,
+                maxAmount: responseData.amount,
+                fee: responseData.fee,
+                requestId: responseData.header.requestId,
+            }, req.language));
+           // return res.status(200).json(createResponse(true, 'billing.payment_validated_successfully', responseData, req.language));
         } else {
+            console.log("Validation failed response:", responseData);   
             return res.status(400).json({
                 success: false,
                 message: responseData?.header?.responsemessage,
@@ -232,6 +268,7 @@ export const validateBillEcobank = async (req, res) => {
         logger.error('Bill payment validation failed', {
             error: error?.response?.data || error.message,
         });
+        console.log("Validation error response:", error?.response?.data || error.message);
         if (error.response?.header?.responsecode) {
             console.log("Error details:", error?.response?.data);
             return res.status(400).json(createErrorResponse('billing.payment_validation_failed', req.language, 400, {
@@ -354,7 +391,7 @@ export const executeBillPaymentEcoBank = async (req, res) => {
     let customer_charge = 0;
     let netAmount = findNetAmount(amount)
     if (billerCode.toLowerCase() === "RRA") {
-        customer_charge = getBillerCharge(amount, billerCode);
+        customer_charge = await getBillerCharge(amount, billerCode);
     }
 
     if (!process.env.CYCLOS_URL) {
@@ -441,7 +478,8 @@ export const executeBillPaymentEcoBank = async (req, res) => {
                 customerId,
                 agent_name,
                 agent_id,
-                email
+                email,
+                productCode
             );
         } else {
             // Handle non-200 responses from cyclos
@@ -543,7 +581,7 @@ export const executeBillerPaymentFDI = async (req, res) => {
     let customer_charge = 0;
     let netAmount = findNetAmount(amount)
     if (normalizedBiller === "tax") {
-        customer_charge = getBillerCharge(amount, normalizedBiller);
+        customer_charge = await getBillerCharge(amount, normalizedBiller);
     }
 
     if (!process.env.CYCLOS_URL) {
@@ -620,7 +658,7 @@ export const executeBillerPaymentFDI = async (req, res) => {
                     electricityToken
                 );
             } catch (err) {
-                logger.error("InsertLogs failed", err);
+                logger.error("Error while inserting logs:", err);
             }
 
             return await fdiBillPayamentService(

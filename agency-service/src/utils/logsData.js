@@ -2,6 +2,7 @@
 import sequelize from "../db/config.js";
 import TransactionStatus from "../models/TransactionStatus.js";
 import { format } from "date-fns";
+import logger from "./logger.js";
 
 // Insert log entry
 export const insertLogs = async (
@@ -34,8 +35,10 @@ export const insertLogs = async (
       token,
     });
     console.log(" Data inserted into logs");
+    logger.info(`Log inserted for transactionId: ${transactionId}, status: ${status}`);
   } catch (error) {
     console.error("Error inserting into logs:", error.message);
+    logger.error("Error inserting into logs:", error);
   }
 };
 
@@ -48,11 +51,14 @@ export const updateLogs = async (transactionId, status, thirdpart_status, token,
     );
     if (updated > 0) {
       console.log(" Update successful");
+      logger.info(`Log updated for transactionId: ${transactionId}, new status: ${status}`);
     } else {
       console.log(" No matching record found to update");
+      logger.warn(`No log found to update for transactionId: ${transactionId}`);
     }
   } catch (error) {
     console.error("Error updating logs:", error.message);
+    logger.error("Error updating logs:", error);
   }
 };
 

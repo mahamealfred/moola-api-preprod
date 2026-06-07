@@ -36,6 +36,7 @@ export const generateUniqueId=() =>{
 
 export const generateRequestToken=(AFFCODE,requestId,AGENT_CODE,SOURCE_CODE,sourceIp)=> {
      const requestTokenString = `${AFFCODE}${requestId}${AGENT_CODE}${SOURCE_CODE}${sourceIp}`;
+     console.log("Request token string:", requestTokenString);
      const requestToken = CryptoJS.SHA512(requestTokenString).toString();
   
   return requestToken;

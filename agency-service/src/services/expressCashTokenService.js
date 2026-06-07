@@ -1,6 +1,7 @@
 import axios from "axios";
 import logger from "../utils/logger.js";
-import { generateRequestId, generateRequestToken } from "../utils/helper.js";
+import { generateRequestId, generateRequestToken, Chargeback } from "../utils/helper.js";
+import { insertLogs, updateTransfersTable } from "../utils/logsData.js";
 import dotenv from "dotenv";
 import CryptoJS from "crypto-js";
 
@@ -14,13 +15,14 @@ const SOURCE_IP = "10.8.245.9"; // Consistent source IP for EcoCash
 const CHANNEL = "API"; // Changed from "MOBILE" to "API" for consistency
 const AGENT_ACCOUNT = process.env.AGENT_ACCOUNT_CASH_OUT;
 
-// EcoCash Withdraw Service
+// EcoCash Express Cash Token Redemption Service
 export const expressCashTokenService = async (
   req,
   res,
   responseCyclos,
   description,
-  agent_id
+  agent_id,
+  agent_name
 ) => {
   // Early return if response already sent
   if (res.headersSent) {
@@ -103,34 +105,68 @@ export const expressCashTokenService = async (
 
     logger.info("EcoCash withdrawal response:", responseData);
 
+    const transactionId = responseCyclos?.data?.id;
+    const thirdpart_status = responseData?.header?.responsecode;
+
     if (responseData?.header?.responsecode === "000") {
+      await insertLogs(
+        transactionId,
+        thirdpart_status,
+        description,
+        amountFormatted,
+        0,
+        agent_id,
+        agent_name,
+        "successful",
+        "Ecobank Express Cash Token",
+        reqId,
+        thirdpartyphonenumber,
+        cashToken
+      );
+      await updateTransfersTable(description, transactionId);
+
       return res.status(200).json({
         success: true,
-        message: "Cash withdrawal successful",
+        message: "Cash token redeemed successfully",
         data: {
-          transactionId: responseCyclos?.data?.id,
+          transactionId,
           amount: amountFormatted,
           description,
           ecoResponse: responseData,
         },
       });
     } else {
+      await insertLogs(
+        transactionId,
+        thirdpart_status,
+        description,
+        amountFormatted,
+        0,
+        agent_id,
+        agent_name,
+        "failed",
+        "Ecobank Express Cash Token",
+        reqId,
+        thirdpartyphonenumber,
+        cashToken
+      );
+      await Chargeback(transactionId);
+
       return res.status(400).json({
         success: false,
-        message: responseData?.header?.responsemessage || "Cash withdrawal failed",
+        message: responseData?.header?.responsemessage || "Cash token redemption failed",
         code: responseData?.header?.responsecode,
-        payload
       });
     }
   } catch (error) {
-    logger.error("EcoCash withdrawal failed", {
+    logger.error("EcoCash token redemption failed", {
       error: error?.response?.data || error.message
     });
 
     if (!res.headersSent) {
       return res.status(500).json({
         success: false,
-        message: "Internal server error during cash withdrawal",
+        message: "Internal server error during cash token redemption",
         error: error?.response?.data || error.message,
       });
     }

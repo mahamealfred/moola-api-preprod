@@ -196,7 +196,7 @@ export const getAccountHistory = async (req, res) => {
         const userAuth = userTokenDetails.userAuth;
 
         const response = await axios.get(
-            process.env.CYCLOS_URL+"rest/accounts/default/history",
+            process.env.CYCLOS_URL+"/rest/accounts/default/history",
             {
                 headers: {
                     Authorization: `Basic ${userAuth}`,
@@ -208,7 +208,11 @@ export const getAccountHistory = async (req, res) => {
         if (response.status === 200) {
             logger.info("Successfully fetched account history");
 
-            const filteredData = response.data.elements.map((item) => {
+            const elements = Array.isArray(response.data.elements) ? response.data.elements : [];
+            if (elements.length === 0) {
+                logger.warn("No account history data found or elements is not an array");
+            }
+            const filteredData = elements.map((item) => {
                 const customValues = item.customValues || [];
 
                 const netAmount = customValues.find(
@@ -228,11 +232,19 @@ export const getAccountHistory = async (req, res) => {
                     amount: item.amount,
                     formattedAmount: item.formattedAmount,
                     netAmount,
-                    status:"successful",
+                    status: "successful",
                     transactionId,
                     description: item.description,
+                    member: item.member ? item.member : null,
                     transferTypeId: item.transferType.id,
-                    transferTypeName: (item.transferType.name==="EFASHE Airtime Payment(Client)"?"Airtime":item.transferType.name) || (item.transferType.name==="EFASHE Electricity Payment(Client)"?"Electricity" :item.transferType.name) || item.transferType.name
+                    transferTypeName:
+                        (item.transferType.name === "EFASHE Airtime Payment(Client)"
+                            ? "Airtime"
+                            : item.transferType.name) ||
+                        (item.transferType.name === "EFASHE Electricity Payment(Client)"
+                            ? "Electricity"
+                            : item.transferType.name) ||
+                        item.transferType.name,
                 };
             });
 

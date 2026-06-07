@@ -1,4 +1,5 @@
 import sequelize from "../db/config.js";
+import logger from "../utils/logger.js";
 
 export const selectBrokerTransactions = async (brokerId) => {
   try {
@@ -42,9 +43,10 @@ ORDER BY t.date DESC;
 
     if (rows.length === 0) {
       console.log('No transactions found for brokerId:', brokerId);
+      logger.error('No transactions found for brokerId:', { brokerId });
       return [];
     }
-
+logger.info('Fetched transactions list', { brokerId, transactionCount: rows.length });  
     // Single-pass processing
     return rows.map((row) => {
       const amount = Number(row.amount);
@@ -67,6 +69,104 @@ ORDER BY t.date DESC;
 
   } catch (error) {
     console.error("Error fetching transactions:", error.message);
+    logger.error("Error fetching transactions", { brokerId, error: error.message });
+    throw error;
+  }
+};
+
+
+export const selectBrokerFloatTransactions = async (brokerId) => {
+  try {
+    // More specific query to reduce data transfer
+    const query = `
+    SELECT t.id,t.date,fa.owner_name AS "From Account",u.username AS "To Account",t.amount,t.description FROM transfers t 
+INNER JOIN accounts fa ON fa.id = t.from_account_id 
+INNER JOIN accounts ta ON ta.id = t.to_account_id 
+INNER JOIN users u ON u.username = ta.owner_name 
+INNER JOIN members m ON m.id = ta.member_id 
+INNER JOIN brokerings br ON br.brokered_id = m.id 
+INNER JOIN members b ON br.broker_id = b.id 
+WHERE b.id = :brokerId AND t.type_id = 17;
+    `;
+
+    const results = await sequelize.query(query, {
+      replacements: { brokerId },
+      type: sequelize.QueryTypes.SELECT,
+    });
+
+    // Simplified result handling
+    const rows = Array.isArray(results) ? 
+      (results.length === 2 && Array.isArray(results[0]) ? results[0] : results) : 
+      (results ? [results] : []);
+
+    if (rows.length === 0) {
+      console.log('No Float transactions found for brokerId:', brokerId);
+      logger.error('No Float transactions found for brokerId:', { brokerId });
+      return [];
+    }
+logger.info('Fetched Float transactions list', { brokerId, transactionCount: rows.length });  
+    // Single-pass processing
+    return rows.map((row) => {
+      const amount = Number(row.amount);
+      return {
+        id: row.id,
+        date: row.date,
+        formattedDate: new Date(row.date).toLocaleDateString("en-GB"),
+        ownerName: row["From Account"],
+        username: row["To Account"],
+        amount: amount,
+        formattedAmount: `${amount.toFixed(2)} Rwf`,
+        description: row.description
+      };
+    });
+
+  } catch (error) {
+    console.error("Error fetching Float transactions:", error.message);
+    logger.error("Error fetching Float transactions", { brokerId, error: error.message });
+    throw error;
+  }
+};
+
+export const selectBrokerListAgents = async (brokerId) => {
+  try {
+    // More specific query to reduce data transfer
+    const query = `
+SELECT m.id, m.name, m.email, m.creation_date, u.username
+FROM members m
+INNER JOIN users u ON u.id = m.id
+INNER JOIN brokerings br ON br.brokered_id = m.id
+WHERE br.broker_id = :brokerId and m.id != :brokerId;
+
+    `;
+
+    const results = await sequelize.query(query, {
+      replacements: { brokerId },
+      type: sequelize.QueryTypes.SELECT,
+    });
+
+    // Simplified result handling
+    const rows = Array.isArray(results) ? 
+      (results.length === 2 && Array.isArray(results[0]) ? results[0] : results) : 
+      (results ? [results] : []);
+
+    if (rows.length === 0) {
+      console.log('No Agents found for brokerId:', brokerId);
+      logger.info('No Agents found for brokerId:', { brokerId });
+      return [];
+    }
+logger.info('Fetched agents list', { brokerId, agentCount: rows.length });
+    // Return array of agent objects
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      creationDate: row.creation_date,
+      username: row.username,
+    }));
+
+  } catch (error) {
+    console.error("Error while fecthing agents list:", error.message);
+    logger.error("Error while fetching agents list", { brokerId, error: error.message });
     throw error;
   }
 };

@@ -30,6 +30,7 @@ export const ddinPindoBulkSmsPaymentForCorporate = async (req, res) => {
     const authHeader = req.headers["authorization"];
     const token = authHeader && authHeader.split(" ")[1];
      let agent_name = "UnknownAgent";
+     let agentCategory = "Corporate";
     let userAuth = null;
     let agent_id = 0
 
@@ -44,6 +45,7 @@ export const ddinPindoBulkSmsPaymentForCorporate = async (req, res) => {
         agent_name = decodedToken.name;
         agent_id = decodedToken.id;
         userAuth = decodedToken.userAuth;
+        agentCategory = decodedToken.agentCategory;
     } catch (err) {
         logger.warn("Invalid token", { error: err.message });
         return res.status(401).json({
@@ -79,7 +81,7 @@ console.log("User Auth:", userAuth); // Debugging line
     const data = JSON.stringify({
         toMemberId: "3",
         amount: total_amount,
-        transferTypeId: "38",
+        transferTypeId: agentCategory === "Corporate" ? "38" : "31",
         currencySymbol: ccy,
         description: description
     });
@@ -197,6 +199,7 @@ export const ddinPindoSingleSmsPaymentForCorporate = async (req, res) => {
     let agent_name = "UnknownAgent";
     let userAuth = null;
     let agent_id = 0;
+    let agentCategory = "Corporate";
 
     try {
         const decodedToken = await new Promise((resolve, reject) =>
@@ -208,6 +211,7 @@ export const ddinPindoSingleSmsPaymentForCorporate = async (req, res) => {
         agent_name = decodedToken.name;
         agent_id = decodedToken.id;
         userAuth = decodedToken.userAuth;
+        agentCategory = decodedToken.agentCategory;
     } catch (err) {
         logger.warn("Invalid token", { error: err.message });
         return res.status(401).json({
@@ -240,7 +244,7 @@ export const ddinPindoSingleSmsPaymentForCorporate = async (req, res) => {
     const data = JSON.stringify({
         toMemberId: "3",
         amount: total_amount,
-        transferTypeId: "38",
+        transferTypeId: agentCategory === "Corporate" ? "38" : "31",
         currencySymbol: ccy,
         description: description
     });

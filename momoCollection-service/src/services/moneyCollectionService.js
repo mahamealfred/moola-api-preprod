@@ -236,7 +236,7 @@ export const initiateMoneyCollection = async (collectionData) => {
         });
       }
     }
-
+console.log('Error initiating money collection:', error.message);
     return {
       success: false,
       message: 'Failed to initiate money collection',
