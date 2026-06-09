@@ -1,11 +1,7 @@
-
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import dotenv from "dotenv";
-import {rateLimit} from "express-rate-limit";
-import {RedisStore} from "rate-limit-redis";
-import {RateLimiterRedis} from "rate-limiter-flexible";
 import errorHandler from "./middleware/errorHandler.js";
 import notificationRouter from "./routes/notification-routes.js";
 import moneyCollectionRouter from "./routes/moneycollection-routes.js";
@@ -38,7 +34,7 @@ app.use(cors({
 }));
 
 // Capture raw body for webhook signature verification BEFORE JSON parsing
-app.use(express.json({ 
+app.use(express.json({
   limit: config.server.bodyLimit,
   verify: (req, res, buf, encoding) => {
     req.rawBody = buf.toString(encoding || 'utf8');
@@ -48,40 +44,6 @@ app.use(express.json({
 // Add shared middleware
 app.use(loggerConfig.getRequestLogger());
 app.use(i18nManager.middleware());
-
-// DDos protection and rate limiting using shared configuration
-const rateLimiter = new RateLimiterRedis({
-    storeClient: redis,
-    keyPrefix: "agency-middleware",
-    points: 10,
-    duration: 1,
-  });
-  
-  app.use((req, res, next) => {
-    rateLimiter
-      .consume(req.ip)
-      .then(() => next())
-      .catch(() => {
-        logger.warn(`Rate limit exceeded for IP: ${req.ip}`);
-        res.status(429).json({ success: false, message: "Too many requests" });
-      });
-  });
-  
-  // IP based rate limiting for sensitive endpoints using shared config
-  const rateLimitConfig = config.rateLimit;
-  const sensitiveEndpointsLimiter = rateLimit({
-    windowMs: rateLimitConfig.windowMs,
-    max: rateLimitConfig.sensitiveMaxRequests,
-    standardHeaders: true,
-    legacyHeaders: false,
-    handler: (req, res) => {
-      logger.warn(`Sensitive endpoint rate limit exceeded for IP: ${req.ip}`);
-      res.status(429).json({ success: false, message: "Too many requests" });
-    },
-    store: new RedisStore({
-      sendCommand: (...args) => redis.call(...args),
-    }),
-  });
 
 // Health check endpoint
 app.get('/health', async (req, res) => {
@@ -108,20 +70,9 @@ app.get('/openapi.json', (req, res) => {
 });
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
-// Swagger docs
-app.get('/openapi.json', (req, res) => {
-  res.json(swaggerDocument);
-});
-app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
-
-// Apply rate limiter to sensitive routes if needed
-// app.use("/api/datacollection/auth", sensitiveEndpointsLimiter);
-
 // Routes
 app.use("/api/collection", notificationRouter);
 app.use("/api/thirdparty/collection", moneyCollectionRouter);
-
-
 
 // Use the already-initialized database instance from sharedConfig.init
 const sequelize = database;
@@ -135,7 +86,7 @@ app.use(errorHandler);
 // Graceful shutdown
 const gracefulShutdown = async () => {
   logger.info('Received shutdown signal, closing server gracefully...');
-  
+
   try {
     await sharedConfig.shutdown();
     process.exit(0);
@@ -149,17 +100,14 @@ process.on('SIGTERM', gracefulShutdown);
 process.on('SIGINT', gracefulShutdown);
 
 app.listen(PORT, () => {
-    logger.info(`Data Collection service running on port ${PORT}`);
-    logger.info(`Environment: ${config.server.env}`);
-    logger.info(`CORS Origin: ${config.server.corsOrigin}`);
-    
-    // Start background job for checking transaction status
-    startTransactionStatusChecker();
-    logger.info('Transaction status checker background job started');
+  logger.info(`Momo Collection service running on port ${PORT}`);
+  logger.info(`Environment: ${config.server.env}`);
+  logger.info(`CORS Origin: ${config.server.corsOrigin}`);
+
+  startTransactionStatusChecker();
+  logger.info('Transaction status checker background job started');
 });
 
-// Unhandled promise rejection
 process.on('unhandledRejection', (reason) => {
-    logger.error('Unhandled Rejection:', reason?.message || reason);
+  logger.error('Unhandled Rejection:', reason?.message || reason);
 });
-  
