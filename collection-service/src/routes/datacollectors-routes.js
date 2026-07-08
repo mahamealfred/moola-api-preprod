@@ -7,6 +7,7 @@ import {
   updateDataCollector,
   deleteDataCollector
 } from '../controllers/datacollectors-controller.js';
+import { getAllAqsData } from '../controllers/datacollection-controller.js';
 
 const router = express.Router();
 
@@ -33,5 +34,6 @@ router.put('/:id', updateDataCollector);
 // DELETE endpoint - Delete a data collector
 // DELETE /datacollectors/:id
 router.delete('/:id', deleteDataCollector);
+router.get('/aqs/data/collected',getAllAqsData)
 
 export default router;

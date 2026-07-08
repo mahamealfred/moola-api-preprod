@@ -161,7 +161,7 @@ const isComzaSuccessCode = (respCode) => {
   }
 
   const code = String(respCode).trim();
-  return code === '0' || code === '00' || code === '000' || code === '200';
+  return code === '0' || code === '00' || code === '000' || code === '1' || code === '200';
 };
 
 const handleComzaError = (req, res, error, operation) => {
@@ -290,6 +290,48 @@ const requestComzaAccessToken = async (forceRefresh = false) => {
   return accessToken;
 };
 
+const getFromComza = async (path, accessToken, operation, partnerCode) => {
+  const { baseUrl } = getComzaConfig();
+
+  logger.info(`Calling Comza ${operation}`, { path, partnerCode });
+
+  const response = await axios.get(`${baseUrl}${path}`, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'X-Partner-Code': partnerCode,
+      Accept: 'application/json',
+    },
+  });
+
+  logger.info(`Comza ${operation} succeeded`, {
+    status: response.status,
+    responseData: response.data,
+  });
+
+  if (!isComzaSuccessCode(response.data?.respCode)) {
+    const error = new Error(response.data?.respMessage || `Comza ${operation} failed`);
+    error.code = 'COMZA_BUSINESS_ERROR';
+    error.response = { status: 400, data: response.data };
+    throw error;
+  }
+
+  return response.data;
+};
+
+const getFromComzaWithRetry = async (path, operation, partnerCode) => {
+  let accessToken = await requestComzaAccessToken();
+  try {
+    return await getFromComza(path, accessToken, operation, partnerCode);
+  } catch (error) {
+    if (error?.response?.status === 401) {
+      logger.info(`Comza ${operation} got 401 — refreshing token and retrying`);
+      accessToken = await requestComzaAccessToken(true);
+      return await getFromComza(path, accessToken, operation, partnerCode);
+    }
+    throw error;
+  }
+};
+
 const postToComza = async (path, payload, accessToken, operation, partnerCode) => {
   const { baseUrl } = getComzaConfig();
 
@@ -326,6 +368,21 @@ const postToComza = async (path, payload, accessToken, operation, partnerCode) =
   return response.data;
 };
 
+// Wraps postToComza with one automatic token-refresh retry on 401
+const postToComzaWithRetry = async (path, payload, operation, partnerCode) => {
+  let accessToken = await requestComzaAccessToken();
+  try {
+    return await postToComza(path, payload, accessToken, operation, partnerCode);
+  } catch (error) {
+    if (error?.response?.status === 401) {
+      logger.info(`Comza ${operation} got 401 — refreshing token and retrying`);
+      accessToken = await requestComzaAccessToken(true);
+      return await postToComza(path, payload, accessToken, operation, partnerCode);
+    }
+    throw error;
+  }
+};
+
 export const checkComzaEligibility = async (req, res) => {
   const requiredFields = ['transactionId', 'identifier', 'amount'];
   const missingFields = getMissingFields(req.body, requiredFields);
@@ -340,7 +397,6 @@ export const checkComzaEligibility = async (req, res) => {
   try {
     const { partnerId } = getComzaConfig();
     const partnerCode = req.body.partnerCode || partnerId;
-    const accessToken = await requestComzaAccessToken();
     const payload = {
       transactionId: req.body.transactionId,
       identifier: req.body.identifier,
@@ -349,12 +405,10 @@ export const checkComzaEligibility = async (req, res) => {
       serviceType: normalizeServiceType(req.body.serviceType),
       languageId: req.body.languageId || DEFAULT_LANGUAGE_ID,
     };
-    console.log('Eligibility check payload:', payload);
-    const data = await postToComza('/eligibility/v1/customer/checkout/status', payload, accessToken, 'eligibility check', partnerCode);
+    const data = await postToComzaWithRetry('/eligibility/v1/customer/checkout/status', payload, 'eligibility check', partnerCode);
 
     return res.status(200).json(buildComzaSuccessResponse(data));
   } catch (error) {
-    console.error('Error during Comza eligibility check:', error.message, error.response?.data);
     return handleComzaError(req, res, error, 'eligibility check');
   }
 };
@@ -382,7 +436,6 @@ export const processComzaLoan = async (req, res) => {
   try {
     const { partnerId } = getComzaConfig();
     const partnerCode = req.body.partnerId || partnerId;
-    const accessToken = await requestComzaAccessToken();
     const payload = {
       requestId: req.body.requestId,
       partnerId: partnerCode,
@@ -404,11 +457,31 @@ export const processComzaLoan = async (req, res) => {
       currency: req.body.currency || DEFAULT_CURRENCY,
     };
 
-    const data = await postToComza('/ln/v4/loans', payload, accessToken, 'loan processing', partnerCode);
+    const data = await postToComzaWithRetry('/ln/v4/loans', payload, 'loan processing', partnerCode);
 
     return res.status(200).json(buildComzaSuccessResponse(data));
   } catch (error) {
     return handleComzaError(req, res, error, 'loan processing');
+  }
+};
+
+export const getComzaLoanStatus = async (req, res) => {
+  const { requestId } = req.params;
+
+  if (!requestId) {
+    return res.status(400).json(createErrorResponse('validation.missing_required_fields', req.language, 400, {
+      missingFields: ['requestId'],
+    }));
+  }
+
+  try {
+    const { partnerId } = getComzaConfig();
+    const partnerCode = req.query.partnerCode || partnerId;
+    const data = await getFromComzaWithRetry(`/ln/v3/loans/status/${requestId}`, 'loan status check', partnerCode);
+
+    return res.status(200).json(buildComzaSuccessResponse(data));
+  } catch (error) {
+    return handleComzaError(req, res, error, 'loan status check');
   }
 };
 
@@ -426,7 +499,6 @@ export const processComzaRepayment = async (req, res) => {
   try {
     const { partnerId } = getComzaConfig();
     const partnerCode = req.body.partnerId || partnerId;
-    const accessToken = await requestComzaAccessToken();
     const payload = {
       requestId: req.body.requestId,
       partnerId: partnerCode,
@@ -437,7 +509,7 @@ export const processComzaRepayment = async (req, res) => {
       transactionDate: req.body.transactionDate,
     };
 
-    const data = await postToComza('/tranx/v2/transactions/payment', payload, accessToken, 'repayment', partnerCode);
+    const data = await postToComzaWithRetry('/tranx/v2/transactions/payment', payload, 'repayment', partnerCode);
 
     return res.status(200).json(buildComzaSuccessResponse(data));
   } catch (error) {

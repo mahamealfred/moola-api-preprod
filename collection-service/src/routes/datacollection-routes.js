@@ -14,6 +14,11 @@ router.get('/kobo/export-data', getKoboExportData);
 
 // POST endpoint - Submit form data
 // POST /external/forms/:formId/submit
-router.post('/external/forms/:formId/submit',checkAgentFormAccess, checkAccountBalance, checkFormSubmissionLimit, submitFormData);
+router.post('/external/forms/:formId/submit', (req,res)=>{
+    res.status(400).json({
+            success: false,
+            message: "Data collection is temporarily paused. We will notify you as soon as the service is available again. Please try again later",
+        });
+},checkAccountBalance, checkFormSubmissionLimit, submitFormData);
 
 export default router;

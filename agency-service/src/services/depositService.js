@@ -13,7 +13,7 @@ const AFFCODE = "ERW";
 const SOURCE_CODE = "DDIN";
 const AGENT_ACCOUNT = process.env.AGENT_ACCOUNT;
 const SOURCE_IP = "10.8.245.9"; // Consistent source IP for EcoCash
-const CHANNEL = "API";
+const CHANNEL = "API"; // Consistent channel for EcoCash
 
 // EcoCash Deposit Service
 export const ecoCashDepositService = async (

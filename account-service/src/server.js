@@ -26,7 +26,7 @@ const { database, redis, logger, config } = await sharedConfig.init({
 await i18nManager.init();
 
 const app = express();
-const PORT = config.server.port || process.env.PORT || 4002;
+const PORT = config.server.port || process.env.PORT ;
 
 // Security and parsing middleware
 app.use(helmet());

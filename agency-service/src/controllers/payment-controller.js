@@ -15,7 +15,7 @@ import https from "https";
 dotenv.config();
 
 
-const AGENT_CODE = process.env.AGENT_CODE;
+const AGENT_CODE = process.env.AGENT_CODE; //TERMINAL ID
 const PIN = process.env.AGENT_PIN;
 const AFFCODE = 'ERW';
 const SOURCE_CODE = 'DDIN';

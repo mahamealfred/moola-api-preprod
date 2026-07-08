@@ -11,8 +11,8 @@ const AGENT_CODE = process.env.AGENT_CODE;
 const PIN = process.env.AGENT_PIN;
 const AFFCODE = "ERW";
 const SOURCE_CODE = "DDIN";
-const SOURCE_IP = "10.8.245.9"; // Consistent source IP for EcoCash
-const CHANNEL = "API"; // Changed from "MOBILE" to "API" for consistency
+const SOURCE_IP = "10.8.245.9";
+const CHANNEL = "API";
 const AGENT_ACCOUNT = process.env.AGENT_ACCOUNT_CASH_OUT;
 
 // EcoCash Express Cash Token Redemption Service
@@ -63,39 +63,49 @@ export const expressCashTokenService = async (
       SOURCE_IP
     );
 
-    // Generate transaction token: SHA512(IP + Request ID + Agent Code + ccy + senderaccount + amount + PIN)
- 
+    // FIX 1: Include amount in transaction token string
+    // The token string should be: sourceIp + requestId + agentCode + ccy + amount + PIN
     const transactionTokenString =
-      SOURCE_IP + reqId + AGENT_CODE + ccy  + amountFormatted + PIN;
+      SOURCE_IP + reqId + AGENT_CODE + ccy + amountFormatted + PIN;
     const transactionToken = CryptoJS.SHA512(transactionTokenString).toString();
+
+    // FIX 2: Use the correct sender account - this should be the agent's account or the receiver's account
+    // For token redemption, we don't have senderaccount from request, use agent account or a default
+    const senderaccount = AGENT_ACCOUNT || AGENT_CODE; // Use agent account as fallback
 
     const header = {
       affcode: AFFCODE,
       requestId: reqId,
       agentcode: AGENT_CODE,
-      requesttype: "TOKEN_CASH_OUT", // Changed from "GETCARDS" to appropriate withdrawal type
+      requesttype: "TOKEN_CASH_OUT",
       sourceIp: SOURCE_IP,
       sourceCode: SOURCE_CODE,
       channel: CHANNEL,
       requestToken,
     };
 
+    // FIX 3: Correct payload structure for token redemption
     const payload = {
-      receivername,
-      token:cashToken,
-      thirdpartyphonenumber,
-      currency:ccy,
-      subagent: agent_id || AGENT_CODE,
+      header: header, // Wrap header in a header object
+      receivername: receivername,
+      thirdpartyphonenumber: thirdpartyphonenumber,
+      token: cashToken,
+      currency: ccy,
+      subagentcode: agent_id || AGENT_CODE, // Changed from 'subagent' to 'subagentcode'
       amount: amountFormatted,
       transactiontoken: transactionToken,
-      header,
+      // Add sender account if needed by the API
+      senderaccount: senderaccount,
     };
 
     const config = {
       method: "post",
-      url: "https://devtuat.ecobank.com/agencybanking/services/thirdpartyagencybanking/redeemtoken",
-      headers: { "Content-Type": "application/json" },
+      url: "https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/redeemtoken",
+      headers: { 
+        "Content-Type": "application/json" 
+      },
       data: payload,
+      timeout: 30000, // Add timeout to prevent hanging
     };
 
     logger.info("EcoCash withdrawal request:", { reqId, payload });
@@ -107,6 +117,12 @@ export const expressCashTokenService = async (
 
     const transactionId = responseCyclos?.data?.id;
     const thirdpart_status = responseData?.header?.responsecode;
+
+    // FIX 4: Don't send response here if it's already sent
+    if (res.headersSent) {
+      logger.warn("Response already sent, cannot send withdrawal response");
+      return;
+    }
 
     if (responseData?.header?.responsecode === "000") {
       await insertLogs(
@@ -150,7 +166,11 @@ export const expressCashTokenService = async (
         thirdpartyphonenumber,
         cashToken
       );
-      await Chargeback(transactionId);
+      
+      // Only call Chargeback if transactionId exists
+      if (transactionId) {
+        await Chargeback(transactionId);
+      }
 
       return res.status(400).json({
         success: false,
@@ -159,16 +179,30 @@ export const expressCashTokenService = async (
       });
     }
   } catch (error) {
+    console.log("Response:",error.message)
     logger.error("EcoCash token redemption failed", {
-      error: error?.response?.data || error.message
+      error: error?.response?.data || error.message,
+      code: error?.code,
     });
 
+    // FIX 5: Check if headers are already sent before sending response
     if (!res.headersSent) {
+      // Handle specific error types
+      if (error.code === 'ECONNRESET' || error.code === 'ETIMEDOUT') {
+        return res.status(503).json({
+          success: false,
+          message: "External service is currently unavailable. Please try again later.",
+          error: error.message,
+        });
+      }
+
       return res.status(500).json({
         success: false,
         message: "Internal server error during cash token redemption",
         error: error?.response?.data || error.message,
       });
+    } else {
+      logger.warn("Response already sent, cannot send error response");
     }
   }
 };

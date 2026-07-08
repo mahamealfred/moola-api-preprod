@@ -1,0 +1,2460 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Moola API Gateway",
+    "version": "1.0.0",
+    "description": "Single entry point for all Moola backend services. The gateway listens on port **6007** and proxies to downstream microservices.\n\n## Path Rewrite Rule\nAll gateway paths start with `/v1/`. The gateway strips the `/v1` prefix and replaces it with `/api` before forwarding to the target service.\n\n```\nGateway:  /v1/agency/auth/login\n↓ rewrite\nService:  /api/agency/auth/login\n```\n\n## Services\n| Service | Gateway Prefix | Port |\n|---|---|---|\n| Identity Service | `/v1/agency/auth` | 9004 |\n| Account Service | `/v1/agency/accounts` | 9002 |\n| Agency Service | `/v1/agency` | 9001 |\n| Data Collection Service | `/v1/collection` | 4009 |\n| MoMo Collection Service | `/v1/thirdparty/collection` `/v1/thirdparty/service-fee` | 4011 |\n| UrubutoPay Service | `/v1/thirdparty/urubutopay` | 4010 |\n| newMomo Collection Service | `/v1/newmomo` | 4013 |\n\n## Authentication\n- **JWT Bearer** — obtained from `POST /v1/agency/auth/login`. Pass as `Authorization: Bearer <token>`.\n- **API Key** — for UrubutoPay and webhook endpoints. Pass as `X-API-Key: <key>`.\n- **HMAC Signature** — for inbound webhook callbacks. Pass as `X-Signature: <hmac-sha256>`.",
+    "contact": { "name": "DDIN Support", "email": "support@ddin.rw" }
+  },
+  "servers": [
+    { "url": "http://localhost:6007", "description": "Local development (API Gateway)" },
+    { "url": "https://api.ddin.rw", "description": "Production" }
+  ],
+  "tags": [
+    { "name": "Health",            "description": "Gateway and service health checks" },
+    { "name": "Auth",              "description": "Identity Service — user/agent registration and authentication" },
+    { "name": "Accounts",          "description": "Account Service — balances, history, float, commissions" },
+    { "name": "Agency Banking",    "description": "Agency Service — cash-in, cash-out, account opening, bill payment" },
+    { "name": "Agency ECO Bank",   "description": "Agency Service — EcoBank bill payment and airtime" },
+    { "name": "Agency Reports",    "description": "Agency Service — transaction statistics and WhatsApp reports" },
+    { "name": "Agency Tariffs",    "description": "Agency Service — tariff lookup" },
+    { "name": "Data Collection",   "description": "Data Collection Service — KoboToolbox forms and data collectors" },
+    { "name": "MoMo Collection",   "description": "MoMo Collection Service — initiate and track MoMo collections (original)" },
+    { "name": "Service Fee",       "description": "MoMo Collection Service — service fee configuration per agent" },
+    { "name": "UrubutoPay",        "description": "UrubutoPay Service — payment initiation and webhooks" },
+    { "name": "newMomo Collection","description": "newMomo Collection Service — MoMo collections with outbound webhook callbacks" },
+    { "name": "newMomo Webhooks",  "description": "newMomo Collection Service — webhook subscription management" },
+    { "name": "newMomo Service Fee","description": "newMomo Collection Service — per-agent fee configuration (AMOUNT or PERCENTAGE). Applied automatically when crediting agent float on successful collection." }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT obtained from POST /v1/agency/auth/login"
+      },
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      },
+      "SignatureAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Signature",
+        "description": "HMAC-SHA256 of raw request body using WEBHOOK_SECRET"
+      }
+    },
+    "schemas": {
+      "SuccessResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": true },
+          "message": { "type": "string" },
+          "data":    { "type": "object" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": false },
+          "message": { "type": "string" },
+          "error":   { "type": "string", "nullable": true }
+        }
+      },
+      "Pagination": {
+        "type": "object",
+        "properties": {
+          "limit":  { "type": "integer", "example": 100 },
+          "offset": { "type": "integer", "example": 0 }
+        }
+      },
+      "CollectionTransaction": {
+        "type": "object",
+        "properties": {
+          "id":                    { "type": "integer" },
+          "referenceId":           { "type": "string" },
+          "operationReferenceId":  { "type": "string", "nullable": true },
+          "provider":              { "type": "string", "enum": ["mtn", "airtel"] },
+          "customerAccountNumber": { "type": "string" },
+          "customerName":          { "type": "string" },
+          "currencyCode":          { "type": "string", "example": "RWF" },
+          "amount":                { "type": "number" },
+          "status":                { "type": "string", "enum": ["pending", "success", "failed"] },
+          "message":               { "type": "string", "nullable": true },
+          "agentId":               { "type": "string", "nullable": true },
+          "transactionId":         { "type": "string", "nullable": true },
+          "createdAt":             { "type": "string", "format": "date-time" },
+          "updatedAt":             { "type": "string", "format": "date-time" }
+        }
+      },
+      "ServiceFee": {
+        "type": "object",
+        "properties": {
+          "ID":                   { "type": "integer" },
+          "agentId":              { "type": "string" },
+          "agentName":            { "type": "string" },
+          "serviceName":          { "type": "string" },
+          "serviceCode":          { "type": "string" },
+          "cyclosTransferTypeId": { "type": "string" },
+          "fee_type":             { "type": "string", "enum": ["AMOUNT", "PERCENTAGE"] },
+          "fee_amount":           { "type": "number" }
+        }
+      },
+      "DataCollector": {
+        "type": "object",
+        "properties": {
+          "id":        { "type": "integer" },
+          "name":      { "type": "string" },
+          "email":     { "type": "string" },
+          "phone":     { "type": "string" },
+          "agentId":   { "type": "string" },
+          "status":    { "type": "string", "enum": ["active", "inactive"] },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "parameters": {
+      "limitQuery":  { "name": "limit",  "in": "query", "schema": { "type": "integer", "default": 100 } },
+      "offsetQuery": { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } },
+      "startDate":   { "name": "startDate", "in": "query", "schema": { "type": "string", "format": "date-time" }, "description": "ISO 8601 start date" },
+      "endDate":     { "name": "endDate",   "in": "query", "schema": { "type": "string", "format": "date-time" }, "description": "ISO 8601 end date" }
+    }
+  },
+  "paths": {
+
+    "/health": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Gateway health check",
+        "operationId": "gatewayHealth",
+        "responses": {
+          "200": {
+            "description": "Gateway is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status":    { "type": "string", "example": "ok" },
+                    "service":   { "type": "string", "example": "api-gateway" },
+                    "timestamp": { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "/v1/agency/auth/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Register a new user",
+        "operationId": "registerUser",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password", "username", "firstName", "lastName"],
+                "properties": {
+                  "email":       { "type": "string", "example": "john@example.com" },
+                  "password":    { "type": "string", "example": "SecurePass@123" },
+                  "username":    { "type": "string", "example": "john.doe" },
+                  "firstName":   { "type": "string", "example": "John" },
+                  "lastName":    { "type": "string", "example": "Doe" },
+                  "identity":    { "type": "string", "example": "1199780012345678", "description": "National ID number" },
+                  "phoneNumber": { "type": "string", "example": "250788123456" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "User registered successfully", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "400": { "description": "Validation error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Login — get JWT token",
+        "operationId": "loginUser",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["username", "password"],
+                "properties": {
+                  "username": { "type": "string", "example": "john.doe" },
+                  "password": { "type": "string", "example": "SecurePass@123" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful — contains JWT access token and refresh token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success":      { "type": "boolean", "example": true },
+                    "accessToken":  { "type": "string",  "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." },
+                    "refreshToken": { "type": "string",  "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." },
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id":       { "type": "string" },
+                        "name":     { "type": "string" },
+                        "username": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Invalid credentials", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/auth/refresh-token": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Refresh JWT access token",
+        "operationId": "refreshToken",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["refreshToken"],
+                "properties": {
+                  "refreshToken": { "type": "string", "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "New access token issued", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Invalid or expired refresh token", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Logout — invalidate refresh token",
+        "operationId": "logoutUser",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Logged out successfully" }
+        }
+      }
+    },
+
+    "/v1/agency/auth/find/{user}": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Find a user by username or ID",
+        "operationId": "findUser",
+        "parameters": [
+          { "name": "user", "in": "path", "required": true, "schema": { "type": "string" }, "example": "john.doe" }
+        ],
+        "responses": {
+          "200": { "description": "User found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "404": { "description": "User not found" }
+        }
+      }
+    },
+
+    "/v1/agency/auth/agents/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Register a new agent",
+        "operationId": "registerAgent",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password", "username", "firstName", "lastName", "phoneNumber"],
+                "properties": {
+                  "email":         { "type": "string", "example": "agent@example.com" },
+                  "password":      { "type": "string", "example": "AgentPass@123" },
+                  "username":      { "type": "string", "example": "agent.doe" },
+                  "firstName":     { "type": "string", "example": "Agent" },
+                  "lastName":      { "type": "string", "example": "Doe" },
+                  "phoneNumber":   { "type": "string", "example": "250788123456" },
+                  "area":          { "type": "string", "example": "Kigali" },
+                  "district":      { "type": "string", "example": "Gasabo" },
+                  "sector":        { "type": "string", "example": "Remera" },
+                  "cell":          { "type": "string", "example": "Rukiri I" },
+                  "agentCategory": { "type": "string", "example": "AGENT", "description": "Category/role of the agent" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Agent registered", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "400": { "description": "Validation error" }
+        }
+      }
+    },
+
+    "/v1/agency/accounts/client-topup": {
+      "post": {
+        "tags": ["Accounts"],
+        "summary": "Client MoMo top-up",
+        "description": "Top up a client's Cyclos account. Agent identity is resolved from the JWT token; tokenId is extracted automatically.",
+        "operationId": "clientMomoTopUp",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amount"],
+                "properties": {
+                  "amount":         { "type": "number", "example": 5000 },
+                  "currencySymbol": { "type": "string", "example": "Rwf", "description": "Currency symbol (optional, defaults to Rwf)" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Top-up successful", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/agency/accounts/main/balance": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Get main account balance",
+        "operationId": "getAccountBalance",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Account balance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "balance":      { "type": "number", "example": 150000 },
+                        "currencyCode": { "type": "string", "example": "RWF" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/agency/accounts/all/accounts/info/balance": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Get all accounts balance summary",
+        "operationId": "getAccountsBalance",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "All accounts balance info", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/agency/accounts/main/account/history": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Get account transaction history",
+        "operationId": "getAccountHistory",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/limitQuery" },
+          { "$ref": "#/components/parameters/offsetQuery" },
+          { "$ref": "#/components/parameters/startDate" },
+          { "$ref": "#/components/parameters/endDate" }
+        ],
+        "responses": {
+          "200": { "description": "Transaction history", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/agency/accounts/self-serve/withdrawals/commissions": {
+      "post": {
+        "tags": ["Accounts"],
+        "summary": "Withdraw agent commissions",
+        "operationId": "withdrawalCommission",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amount"],
+                "properties": {
+                  "amount": { "type": "number", "example": 2000 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Commission withdrawn", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/agency/accounts/agent/float": {
+      "post": {
+        "tags": ["Accounts"],
+        "summary": "Give float to an agent",
+        "operationId": "giveAgentFloat",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["agentId", "amount"],
+                "properties": {
+                  "agentId": { "type": "string", "example": "12345" },
+                  "amount":  { "type": "number", "example": 50000 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Float given to agent", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/getbalance": {
+      "get": {
+        "tags": ["Agency Banking"],
+        "summary": "Get EcoBank account balance",
+        "operationId": "getEcoBankAccountBalance",
+        "responses": {
+          "200": { "description": "Balance retrieved", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/validateidentity": {
+      "post": {
+        "tags": ["Agency Banking"],
+        "summary": "Validate customer identity",
+        "operationId": "validateIdentity",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["idNumber"],
+                "properties": {
+                  "idNumber": { "type": "string", "example": "1199780012345678", "description": "National ID number to validate" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Identity validated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/getcustomerdetails": {
+      "post": {
+        "tags": ["Agency Banking"],
+        "summary": "Get customer details",
+        "operationId": "getCustomerDetails",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["accountno"],
+                "properties": {
+                  "accountno": { "type": "string", "example": "6700494283", "description": "EcoBank account number" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Customer details", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/validate/cash-token": {
+      "post": {
+        "tags": ["Agency Banking"],
+        "summary": "Validate an Express Cash token",
+        "operationId": "validateExpressCashToken",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["cashToken"],
+                "properties": {
+                  "cashToken": { "type": "string", "example": "TKN123456", "description": "The Express Cash token to validate" },
+                  "amount":    { "type": "number", "example": 5000, "description": "Amount associated with the token" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Token validated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/comza/eligibility": {
+      "post": {
+        "tags": ["Agency Banking"],
+        "summary": "Check Comza loan eligibility",
+        "operationId": "checkComzaEligibility",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["transactionId", "identifier", "amount"],
+                "properties": {
+                  "transactionId": { "type": "string",  "example": "TXN-20260618-001", "description": "Unique transaction reference for this eligibility check" },
+                  "identifier":    { "type": "string",  "example": "250788123456",     "description": "Customer phone number or account identifier" },
+                  "amount":        { "type": "number",  "example": 50000 },
+                  "partnerCode":   { "type": "string",  "description": "Overrides the default PARTNER_ID env variable" },
+                  "serviceType":   { "type": "string",  "example": "sal",              "description": "Defaults to SAL" },
+                  "languageId":    { "type": "integer", "example": 1,                  "description": "Defaults to 1" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Eligibility result", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "400": { "description": "Missing required fields (transactionId, identifier, or amount)" }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/comza/loan": {
+      "post": {
+        "tags": ["Agency Banking"],
+        "summary": "Process Comza loan disbursement",
+        "operationId": "processComzaLoan",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["requestId", "identifier", "amount", "offerId", "beneficiaryAccountNumber", "beneficiaryIdNumber", "firstName", "lastName"],
+                "properties": {
+                  "requestId":                { "type": "string",  "example": "REQ-20260618-001" },
+                  "identifier":               { "type": "string",  "example": "250788123456",    "description": "Customer phone number or account identifier" },
+                  "amount":                   { "type": "number",  "example": 100000 },
+                  "offerId":                  { "type": "string",  "example": "OFFER-001",        "description": "Loan offer ID from the eligibility response" },
+                  "beneficiaryAccountNumber": { "type": "string",  "example": "250788123456",    "description": "MoMo number to disburse the loan to" },
+                  "beneficiaryIdNumber":      { "type": "string",  "example": "1199780012345678","description": "Beneficiary national ID" },
+                  "firstName":                { "type": "string",  "example": "John" },
+                  "lastName":                 { "type": "string",  "example": "Doe" },
+                  "partnerId":                { "type": "string",  "description": "Overrides the default PARTNER_ID env variable" },
+                  "countryCode":              { "type": "string",  "example": "RW",              "description": "Defaults to RW" },
+                  "channel":                  { "type": "string",  "example": "MOBILE",          "description": "Defaults to MOBILE" },
+                  "serviceType":              { "type": "string",  "example": "sal",             "description": "Defaults to SAL" },
+                  "languageId":               { "type": "integer", "example": 1,                 "description": "Defaults to 1" },
+                  "repaymentMode":            { "type": "string",  "example": "MONTHLY",         "description": "Defaults to MONTHLY" },
+                  "beneficiaryWalletType":    { "type": "string",  "example": "MSISDN",          "description": "Defaults to MSISDN" },
+                  "beneficiaryOperatorCode":  { "type": "string",  "example": "MTN",             "description": "Defaults to MTN" },
+                  "beneficiaryIdType":        { "type": "string",  "example": "NATIONAL_ID",     "description": "Defaults to NATIONAL_ID" },
+                  "currency":                 { "type": "string",  "example": "RWF",             "description": "Defaults to RWF" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Loan processed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "400": { "description": "Missing required fields" }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/comza/loan/status/{requestId}": {
+      "get": {
+        "tags": ["Agency Banking"],
+        "summary": "Check Comza loan status",
+        "description": "Fetches the current status of a Comza loan by its request ID. Proxies to Comza /ln/v3/loans/status/{requestId}.",
+        "operationId": "getComzaLoanStatus",
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "description": "The unique loan request ID returned when the loan was initiated",
+            "schema": { "type": "string" },
+            "example": "REQ-20260618-001"
+          },
+          {
+            "name": "partnerCode",
+            "in": "query",
+            "required": false,
+            "description": "Override the default partner code",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Loan status retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string" },
+                    "data":    { "type": "object", "description": "Raw Comza loan status payload" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Missing requestId" },
+          "401": { "description": "Comza authentication failed" },
+          "404": { "description": "Loan not found" },
+          "500": { "description": "Internal server error" }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/comza/repayment": {
+      "post": {
+        "tags": ["Agency Banking"],
+        "summary": "Process Comza loan repayment",
+        "operationId": "processComzaRepayment",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["requestId", "identifier", "amount", "narration", "transactionDate"],
+                "properties": {
+                  "requestId":       { "type": "string", "example": "REQ-20260618-001",       "description": "Unique reference for this repayment transaction" },
+                  "identifier":      { "type": "string", "example": "250788123456",            "description": "Customer phone number or account identifier" },
+                  "amount":          { "type": "number", "example": 10000 },
+                  "narration":       { "type": "string", "example": "Loan repayment - May 2026" },
+                  "transactionDate": { "type": "string", "example": "2026-06-18T10:00:00Z",   "description": "ISO 8601 date-time of the repayment" },
+                  "partnerId":       { "type": "string", "description": "Overrides the default PARTNER_ID env variable" },
+                  "channel":         { "type": "string", "example": "MOBILE",                  "description": "Defaults to MOBILE" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Repayment processed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "400": { "description": "Missing required fields (requestId, identifier, amount, narration, or transactionDate)" }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/account-openning": {
+      "post": {
+        "tags": ["Agency Banking"],
+        "summary": "Open a new EcoBank account",
+        "operationId": "openAccount",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["firstname", "lastname", "dateOfBirth", "identityType", "identityNo", "idIssueDate", "idExpiryDate", "mobileNo", "email", "gender", "address", "countryCode", "transactionGuid"],
+                "properties": {
+                  "firstname":       { "type": "string",  "example": "John" },
+                  "lastname":        { "type": "string",  "example": "Doe" },
+                  "middlename":      { "type": "string",  "example": "Paul",           "description": "Optional middle name" },
+                  "dateOfBirth":     { "type": "string",  "example": "1990-05-15",     "description": "YYYY-MM-DD" },
+                  "identityType":    { "type": "string",  "example": "NATIONAL_ID" },
+                  "identityNo":      { "type": "string",  "example": "1199900012345678" },
+                  "idIssueDate":     { "type": "string",  "example": "2015-01-01",     "description": "YYYY-MM-DD" },
+                  "idExpiryDate":    { "type": "string",  "example": "2030-01-01",     "description": "YYYY-MM-DD" },
+                  "mobileNo":        { "type": "string",  "example": "250788123456" },
+                  "email":           { "type": "string",  "example": "john@example.com" },
+                  "gender":          { "type": "string",  "example": "M",              "description": "M or F" },
+                  "address":         { "type": "string",  "example": "Kigali, Rwanda" },
+                  "countryCode":     { "type": "string",  "example": "RW" },
+                  "transactionGuid": { "type": "string",  "example": "550e8400-e29b-41d4-a716-446655440000" },
+                  "amount":          { "type": "number",  "example": 0,                "description": "Initial deposit amount (optional)" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Account opened", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/execute/cash-in": {
+      "post": {
+        "tags": ["Agency Banking"],
+        "summary": "Execute EcoBank cash-in (deposit)",
+        "operationId": "executeEcoCashIn",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amount", "sendername", "senderphone", "senderaccount", "ccy"],
+                "properties": {
+                  "amount":        { "type": "number", "example": 10000 },
+                  "sendername":    { "type": "string", "example": "John Doe" },
+                  "senderphone":   { "type": "string", "example": "250788123456" },
+                  "senderaccount": { "type": "string", "example": "6700494283", "description": "EcoBank account number of the sender" },
+                  "ccy":           { "type": "string", "example": "RWF",        "description": "Currency code" },
+                  "narration":     { "type": "string", "example": "Cash deposit", "description": "Optional transaction narration" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Cash-in successful", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/execute/withdraw": {
+      "post": {
+        "tags": ["Agency Banking"],
+        "summary": "Execute EcoBank cash-out (withdrawal)",
+        "operationId": "executeEcoCashOut",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amount", "sendername", "senderphone", "senderaccount", "ccy"],
+                "properties": {
+                  "amount":        { "type": "number", "example": 5000 },
+                  "sendername":    { "type": "string", "example": "John Doe" },
+                  "senderphone":   { "type": "string", "example": "250788123456" },
+                  "senderaccount": { "type": "string", "example": "6700494283", "description": "EcoBank account number to withdraw from" },
+                  "ccy":           { "type": "string", "example": "RWF",        "description": "Currency code" },
+                  "narration":     { "type": "string", "example": "Cash withdrawal", "description": "Optional transaction narration" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Cash-out successful", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/execute/redeemtoken": {
+      "post": {
+        "tags": ["Agency Banking"],
+        "summary": "Redeem an Express Cash token (cash-out)",
+        "operationId": "executeEcoCashOutExpressCashToken",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amount", "receivername", "thirdpartyphonenumber", "cashToken", "ccy"],
+                "properties": {
+                  "amount":               { "type": "number", "example": 5000 },
+                  "receivername":         { "type": "string", "example": "John Doe",    "description": "Name of the token receiver" },
+                  "thirdpartyphonenumber":{ "type": "string", "example": "250788123456","description": "Phone number of the token holder" },
+                  "cashToken":            { "type": "string", "example": "TKN123456",   "description": "The Express Cash token to redeem" },
+                  "ccy":                  { "type": "string", "example": "RWF",         "description": "Currency code" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Token redeemed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/validate/biller": {
+      "post": {
+        "tags": ["Agency Banking"],
+        "summary": "Validate a biller before bill payment",
+        "operationId": "validateBiller",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["billerId", "referenceNumber"],
+                "properties": {
+                  "billerId":        { "type": "string", "example": "WASAC" },
+                  "referenceNumber": { "type": "string", "example": "5001234567" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Biller validated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/execute/bill-payment": {
+      "post": {
+        "tags": ["Agency Banking"],
+        "summary": "Execute a bill payment",
+        "operationId": "executeBillerPayment",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["billerId", "referenceNumber", "amount"],
+                "properties": {
+                  "billerId":        { "type": "string", "example": "WASAC" },
+                  "referenceNumber": { "type": "string", "example": "5001234567" },
+                  "amount":          { "type": "number", "example": 3500 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Bill payment executed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Unauthorized" },
+          "429": { "description": "Rate limit exceeded" }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/execute/bulk-sms": {
+      "post": {
+        "tags": ["Agency Banking"],
+        "summary": "Send bulk SMS via Pindo",
+        "operationId": "ddinPindoBulkSms",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["recipients", "message", "sender"],
+                "properties": {
+                  "recipients": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "example": ["250788123456", "250733654321"]
+                  },
+                  "message": { "type": "string", "example": "Hello from DDIN!" },
+                  "sender":  { "type": "string", "example": "DDIN" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Bulk SMS sent", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/execute/single-sms": {
+      "post": {
+        "tags": ["Agency Banking"],
+        "summary": "Send a single SMS via Pindo",
+        "operationId": "ddinPindoSingleSms",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["to", "message", "sender"],
+                "properties": {
+                  "to":      { "type": "string", "example": "250788123456" },
+                  "message": { "type": "string", "example": "Your OTP is 123456" },
+                  "sender":  { "type": "string", "example": "DDIN" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "SMS sent", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/billers/details": {
+      "get": {
+        "tags": ["Agency Banking"],
+        "summary": "Get list of available billers",
+        "operationId": "getBillerList",
+        "responses": {
+          "200": { "description": "Biller list", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/transaction/details/{id}": {
+      "get": {
+        "tags": ["Agency Banking"],
+        "summary": "Get transaction details by ID",
+        "operationId": "getTransactionsById",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "example": "TXN-9876" }
+        ],
+        "responses": {
+          "200": { "description": "Transaction details", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "404": { "description": "Not found" }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/transactions/history": {
+      "get": {
+        "tags": ["Agency Banking"],
+        "summary": "Get all agent transactions history",
+        "operationId": "getAllAgentTransactions",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/limitQuery" },
+          { "$ref": "#/components/parameters/offsetQuery" },
+          { "$ref": "#/components/parameters/startDate" },
+          { "$ref": "#/components/parameters/endDate" }
+        ],
+        "responses": {
+          "200": { "description": "Transaction history list", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/transactions/history/{brokerId}/broker": {
+      "get": {
+        "tags": ["Agency Banking"],
+        "summary": "Get transactions history for a broker",
+        "operationId": "getBrokerTransactions",
+        "parameters": [
+          { "name": "brokerId", "in": "path", "required": true, "schema": { "type": "string" }, "example": "BRK-001" }
+        ],
+        "responses": {
+          "200": { "description": "Broker transactions", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "404": { "description": "No transactions found" }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/float/transactions/history/{brokerId}/broker": {
+      "get": {
+        "tags": ["Agency Banking"],
+        "summary": "Get float transaction history for a broker",
+        "operationId": "getBrokerFloatTransactions",
+        "parameters": [
+          { "name": "brokerId", "in": "path", "required": true, "schema": { "type": "string" }, "example": "BRK-001" }
+        ],
+        "responses": {
+          "200": { "description": "Float transactions", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "404": { "description": "No transactions found" }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/broker/agents": {
+      "get": {
+        "tags": ["Agency Banking"],
+        "summary": "Get all agents under a broker (from JWT)",
+        "operationId": "getBrokerAgents",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "List of agents", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Unauthorized" },
+          "404": { "description": "No agents found" }
+        }
+      }
+    },
+
+    "/v1/agency/eco/services/validate/biller": {
+      "post": {
+        "tags": ["Agency ECO Bank"],
+        "summary": "Validate EcoBank biller",
+        "operationId": "validateBillEcobank",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["billerId", "referenceNumber"],
+                "properties": {
+                  "billerId":        { "type": "string", "example": "RSSB" },
+                  "referenceNumber": { "type": "string", "example": "1234567890" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Biller validated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/eco/services/biller-details": {
+      "post": {
+        "tags": ["Agency ECO Bank"],
+        "summary": "Get EcoBank biller details",
+        "operationId": "getBillerDetails",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "billerId": { "type": "string", "example": "RSSB" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Biller details", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/eco/services/agent-billers": {
+      "get": {
+        "tags": ["Agency ECO Bank"],
+        "summary": "Get EcoBank billers available to agent",
+        "operationId": "getBillers",
+        "responses": {
+          "200": { "description": "Agent billers list", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/eco/services/airtime-billers": {
+      "get": {
+        "tags": ["Agency ECO Bank"],
+        "summary": "Get EcoBank airtime billers",
+        "operationId": "getEcobankAirtimeBillers",
+        "responses": {
+          "200": { "description": "Airtime billers", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/eco/services/bill-payment-fee": {
+      "post": {
+        "tags": ["Agency ECO Bank"],
+        "summary": "Get bill payment fee",
+        "operationId": "getBillPaymentFee",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "billerId": { "type": "string" },
+                  "amount":   { "type": "number" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Fee details", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/eco/services/execute-bill-payment": {
+      "post": {
+        "tags": ["Agency ECO Bank"],
+        "summary": "Execute EcoBank bill payment",
+        "operationId": "executeBillPaymentEcoBank",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["billerId", "referenceNumber", "amount"],
+                "properties": {
+                  "billerId":        { "type": "string", "example": "RSSB" },
+                  "referenceNumber": { "type": "string", "example": "1234567890" },
+                  "amount":          { "type": "number", "example": 5000 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Bill payment executed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/tariffs": {
+      "get": {
+        "tags": ["Agency Tariffs"],
+        "summary": "Get all service tariffs",
+        "operationId": "getTariffs",
+        "responses": {
+          "200": { "description": "All tariffs", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/tariffs/bill": {
+      "get": {
+        "tags": ["Agency Tariffs"],
+        "summary": "Get bill payment tariffs by type",
+        "operationId": "getBillTariffs",
+        "parameters": [
+          { "name": "type", "in": "query", "required": true, "schema": { "type": "string" }, "example": "WASAC", "description": "Transaction type (e.g. WASAC, RSSB, REG)" }
+        ],
+        "responses": {
+          "200": { "description": "Bill tariffs for the type", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "400": { "description": "Missing type parameter" },
+          "404": { "description": "Tariff type not found" }
+        }
+      }
+    },
+
+    "/v1/agency/thirdpartyagency/services/tariffs/rapidtransfer": {
+      "get": {
+        "tags": ["Agency Tariffs"],
+        "summary": "Get rapid transfer tariffs by type",
+        "operationId": "getRapidTransferTariffs",
+        "parameters": [
+          { "name": "type", "in": "query", "required": true, "schema": { "type": "string" }, "example": "SEND" }
+        ],
+        "responses": {
+          "200": { "description": "Rapid transfer tariffs", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "400": { "description": "Missing type parameter" }
+        }
+      }
+    },
+
+    "/v1/agency/reports/stats/hourly": {
+      "get": {
+        "tags": ["Agency Reports"],
+        "summary": "Hourly transaction statistics",
+        "operationId": "getHourlyStats",
+        "responses": {
+          "200": { "description": "Hourly stats", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/reports/stats/daily": {
+      "get": {
+        "tags": ["Agency Reports"],
+        "summary": "Daily transaction statistics",
+        "operationId": "getDailyStats",
+        "responses": {
+          "200": { "description": "Daily stats", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/reports/stats/custom": {
+      "get": {
+        "tags": ["Agency Reports"],
+        "summary": "Custom period transaction statistics",
+        "operationId": "getCustomStats",
+        "parameters": [
+          { "$ref": "#/components/parameters/startDate" },
+          { "$ref": "#/components/parameters/endDate" }
+        ],
+        "responses": {
+          "200": { "description": "Custom period stats", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "400": { "description": "Missing startDate or endDate" }
+        }
+      }
+    },
+
+    "/v1/agency/reports/failed/hourly": {
+      "get": {
+        "tags": ["Agency Reports"],
+        "summary": "Failed transactions from last hour",
+        "operationId": "getFailedHourly",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 10 } }
+        ],
+        "responses": {
+          "200": { "description": "Failed transactions", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/reports/failed/daily": {
+      "get": {
+        "tags": ["Agency Reports"],
+        "summary": "Failed transactions from today",
+        "operationId": "getFailedDaily",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20 } }
+        ],
+        "responses": {
+          "200": { "description": "Failed transactions today", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/reports/send/manual": {
+      "post": {
+        "tags": ["Agency Reports"],
+        "summary": "Manually trigger WhatsApp report",
+        "operationId": "sendManualReport",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": { "type": "string", "enum": ["hourly", "daily"], "default": "hourly" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Report sent", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "400": { "description": "Invalid type" }
+        }
+      }
+    },
+
+    "/v1/agency/reports/preview/hourly": {
+      "get": {
+        "tags": ["Agency Reports"],
+        "summary": "Preview hourly report (without sending)",
+        "operationId": "previewHourlyReport",
+        "responses": {
+          "200": { "description": "Report preview", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/agency/reports/preview/daily": {
+      "get": {
+        "tags": ["Agency Reports"],
+        "summary": "Preview daily report (without sending)",
+        "operationId": "previewDailyReport",
+        "responses": {
+          "200": { "description": "Report preview", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/collection/external/forms": {
+      "get": {
+        "tags": ["Data Collection"],
+        "summary": "List available KoboToolbox forms",
+        "operationId": "getExternalForms",
+        "responses": {
+          "200": { "description": "Available forms", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/collection/kobo/export-data": {
+      "get": {
+        "tags": ["Data Collection"],
+        "summary": "Get KoboToolbox export data as JSON",
+        "operationId": "getKoboExportData",
+        "responses": {
+          "200": { "description": "Export data", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/collection/external/forms/{formId}/submit": {
+      "post": {
+        "tags": ["Data Collection"],
+        "summary": "Submit form data to external data collection service",
+        "operationId": "submitFormData",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "formId", "in": "path", "required": true, "schema": { "type": "string" }, "example": "aXmQ7nR3pK" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["data"],
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "description": "Form field values — keys match the external form field names",
+                    "additionalProperties": true,
+                    "example": { "name": "John Doe", "age": 30, "location": "Kigali" }
+                  },
+                  "status": { "type": "string", "example": "submitted", "description": "Submission status (defaults to submitted)" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Form submitted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "400": { "description": "Validation error or form access denied" },
+          "429": { "description": "Submission rate limit exceeded" }
+        }
+      }
+    },
+
+    "/v1/collection/datacollectors": {
+      "post": {
+        "tags": ["Data Collection"],
+        "summary": "Create a new data collector",
+        "operationId": "createDataCollector",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "phone"],
+                "properties": {
+                  "name":    { "type": "string", "example": "Jane Collector" },
+                  "email":   { "type": "string", "example": "jane@example.com" },
+                  "phone":   { "type": "string", "example": "250788654321" },
+                  "agentId": { "type": "string", "example": "12345" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Data collector created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      },
+      "get": {
+        "tags": ["Data Collection"],
+        "summary": "List all data collectors",
+        "operationId": "getAllDataCollectors",
+        "parameters": [
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["active", "inactive"] } },
+          { "$ref": "#/components/parameters/limitQuery" },
+          { "$ref": "#/components/parameters/offsetQuery" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Data collectors list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "count":   { "type": "integer" },
+                    "data":    { "type": "array", "items": { "$ref": "#/components/schemas/DataCollector" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "/v1/collection/datacollectors/bulk": {
+      "post": {
+        "tags": ["Data Collection"],
+        "summary": "Bulk create data collectors",
+        "operationId": "bulkCreateDataCollectors",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["collectors"],
+                "properties": {
+                  "collectors": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name":  { "type": "string" },
+                        "email": { "type": "string" },
+                        "phone": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Bulk creation result", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/collection/datacollectors/{id}": {
+      "get": {
+        "tags": ["Data Collection"],
+        "summary": "Get data collector by ID",
+        "operationId": "getDataCollectorById",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" }, "example": 1 }
+        ],
+        "responses": {
+          "200": { "description": "Data collector", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "404": { "description": "Not found" }
+        }
+      },
+      "put": {
+        "tags": ["Data Collection"],
+        "summary": "Update a data collector",
+        "operationId": "updateDataCollector",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name":   { "type": "string" },
+                  "email":  { "type": "string" },
+                  "phone":  { "type": "string" },
+                  "status": { "type": "string", "enum": ["active", "inactive"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      },
+      "delete": {
+        "tags": ["Data Collection"],
+        "summary": "Delete a data collector",
+        "operationId": "deleteDataCollector",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Deleted" },
+          "404": { "description": "Not found" }
+        }
+      }
+    },
+
+    "/v1/thirdparty/collection/initiate": {
+      "post": {
+        "tags": ["MoMo Collection"],
+        "summary": "Initiate a MoMo collection (original service)",
+        "operationId": "momoInitiateCollection",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["provider", "customerAccountNumber", "customerName", "amount", "referenceId"],
+                "properties": {
+                  "provider":              { "type": "string", "enum": ["mtn", "airtel"], "example": "mtn" },
+                  "customerAccountNumber": { "type": "string", "example": "250788123456" },
+                  "customerName":          { "type": "string", "example": "John Doe" },
+                  "amount":                { "type": "number", "example": 5000 },
+                  "currencyCode":          { "type": "string", "example": "RWF", "default": "RWF" },
+                  "referenceId":           { "type": "string", "example": "REF-20260617-001" },
+                  "additionalProperties":  { "type": "object" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": { "description": "Collection initiated (pending)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "400": { "description": "Missing fields or duplicate referenceId" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/thirdparty/collection/agent/transactions": {
+      "get": {
+        "tags": ["MoMo Collection"],
+        "summary": "Get agent's MoMo collection transactions",
+        "operationId": "momoGetAgentCollections",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "status",   "in": "query", "schema": { "type": "string", "enum": ["pending","success","failed"] } },
+          { "name": "provider", "in": "query", "schema": { "type": "string", "enum": ["mtn","airtel"] } },
+          { "$ref": "#/components/parameters/startDate" },
+          { "$ref": "#/components/parameters/endDate" },
+          { "$ref": "#/components/parameters/limitQuery" },
+          { "$ref": "#/components/parameters/offsetQuery" }
+        ],
+        "responses": {
+          "200": { "description": "Agent transactions", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/thirdparty/collection": {
+      "get": {
+        "tags": ["MoMo Collection"],
+        "summary": "Get all MoMo collections (admin)",
+        "operationId": "momoGetAllCollections",
+        "parameters": [
+          { "name": "status",   "in": "query", "schema": { "type": "string" } },
+          { "name": "provider", "in": "query", "schema": { "type": "string" } },
+          { "name": "agentId",  "in": "query", "schema": { "type": "string" } },
+          { "$ref": "#/components/parameters/startDate" },
+          { "$ref": "#/components/parameters/endDate" },
+          { "$ref": "#/components/parameters/limitQuery" },
+          { "$ref": "#/components/parameters/offsetQuery" }
+        ],
+        "responses": {
+          "200": { "description": "All collections", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/thirdparty/collection/{referenceId}": {
+      "get": {
+        "tags": ["MoMo Collection"],
+        "summary": "Get MoMo collection by referenceId",
+        "operationId": "momoGetCollectionByRef",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "referenceId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Transaction found" },
+          "404": { "description": "Not found" }
+        }
+      }
+    },
+
+    "/v1/thirdparty/collection/{referenceId}/status": {
+      "patch": {
+        "tags": ["MoMo Collection"],
+        "summary": "Manually update MoMo collection status",
+        "operationId": "momoUpdateCollectionStatus",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "referenceId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status":  { "type": "string", "enum": ["pending","success","failed"] },
+                  "message": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Status updated" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/thirdparty/collection/{referenceId}/check-status": {
+      "post": {
+        "tags": ["MoMo Collection"],
+        "summary": "Force-check MoMo transaction status from Azampay",
+        "operationId": "momoCheckStatus",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "referenceId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Status result from Azampay" },
+          "404": { "description": "Not found" }
+        }
+      }
+    },
+
+    "/v1/thirdparty/collection/operation/{operationReferenceId}": {
+      "get": {
+        "tags": ["MoMo Collection"],
+        "summary": "Get MoMo collection by Azampay operationReferenceId",
+        "operationId": "momoGetCollectionByOpRef",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "operationReferenceId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Transaction found" },
+          "404": { "description": "Not found" }
+        }
+      }
+    },
+
+    "/v1/thirdparty/service-fee": {
+      "post": {
+        "tags": ["Service Fee"],
+        "summary": "Create a service fee configuration",
+        "operationId": "createServiceFee",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["agentId", "serviceName", "cyclosTransferTypeId", "fee_type", "fee_amount"],
+                "properties": {
+                  "agentId":              { "type": "string", "example": "12345" },
+                  "agentName":            { "type": "string", "example": "Agent One" },
+                  "serviceName":          { "type": "string", "example": "MoMo Collection" },
+                  "serviceCode":          { "type": "string", "example": "MOMO_COL" },
+                  "cyclosTransferTypeId": { "type": "string", "example": "129" },
+                  "fee_type":             { "type": "string", "enum": ["AMOUNT", "PERCENTAGE"], "example": "PERCENTAGE" },
+                  "fee_amount":           { "type": "number", "example": 1.5 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Service fee created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      },
+      "get": {
+        "tags": ["Service Fee"],
+        "summary": "Get all service fee configurations",
+        "operationId": "getAllServiceFees",
+        "responses": {
+          "200": {
+            "description": "Service fees list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data":    { "type": "array", "items": { "$ref": "#/components/schemas/ServiceFee" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "/v1/thirdparty/service-fee/{id}": {
+      "get": {
+        "tags": ["Service Fee"],
+        "summary": "Get service fee by ID",
+        "operationId": "getServiceFeeById",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Service fee", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "404": { "description": "Not found" }
+        }
+      },
+      "put": {
+        "tags": ["Service Fee"],
+        "summary": "Update a service fee",
+        "operationId": "updateServiceFee",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fee_type":   { "type": "string", "enum": ["AMOUNT", "PERCENTAGE"] },
+                  "fee_amount": { "type": "number" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated" }
+        }
+      },
+      "delete": {
+        "tags": ["Service Fee"],
+        "summary": "Delete a service fee",
+        "operationId": "deleteServiceFee",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Deleted" }
+        }
+      }
+    },
+
+    "/v1/thirdparty/urubutopay/auth/authenticate": {
+      "post": {
+        "tags": ["UrubutoPay"],
+        "summary": "Get UrubutoPay Bearer token",
+        "description": "UrubutoPay calls this endpoint to obtain a Bearer token for further API calls.",
+        "operationId": "urubutopayAuthenticate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": { "type": "string" },
+                  "password": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Authentication token", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/thirdparty/urubutopay/payer/verify": {
+      "post": {
+        "tags": ["UrubutoPay"],
+        "summary": "Verify payer account (called by UrubutoPay)",
+        "operationId": "urubutopayPayerVerify",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["merchant_code", "payer_code"],
+                "properties": {
+                  "merchant_code": { "type": "string", "example": "MERCHANT-001", "description": "UrubutoPay merchant code" },
+                  "payer_code":    { "type": "string", "example": "PAYER-ABC123", "description": "UrubutoPay payer code to look up" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Payer verified", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/thirdparty/urubutopay/api/v2/payment/initiate": {
+      "post": {
+        "tags": ["UrubutoPay"],
+        "summary": "Initiate a UrubutoPay payment",
+        "operationId": "urubutopayInitiatePayment",
+        "security": [{ "ApiKeyAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amount", "accountNumber", "referenceId"],
+                "properties": {
+                  "amount":        { "type": "number",  "example": 5000 },
+                  "accountNumber": { "type": "string",  "example": "6700494283" },
+                  "referenceId":   { "type": "string",  "example": "PAY-REF-001" },
+                  "description":   { "type": "string",  "example": "Payment for services" },
+                  "currency":      { "type": "string",  "example": "RWF", "default": "RWF" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Payment initiated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Invalid API key" }
+        }
+      }
+    },
+
+    "/v1/thirdparty/urubutopay/api/v2/payment/transaction/status": {
+      "post": {
+        "tags": ["UrubutoPay"],
+        "summary": "Get UrubutoPay transaction status",
+        "operationId": "urubutopayTransactionStatus",
+        "security": [{ "ApiKeyAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["referenceId"],
+                "properties": {
+                  "referenceId": { "type": "string", "example": "PAY-REF-001" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Transaction status", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } }
+        }
+      }
+    },
+
+    "/v1/thirdparty/urubutopay/api/v2/payment/account-holder/validate": {
+      "post": {
+        "tags": ["UrubutoPay"],
+        "summary": "Validate account holder",
+        "operationId": "urubutopayValidateAccountHolder",
+        "security": [{ "ApiKeyAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["accountNumber"],
+                "properties": {
+                  "accountNumber": { "type": "string", "example": "6700494283" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Account holder validated" }
+        }
+      }
+    },
+
+    "/v1/thirdparty/urubutopay/api/v2/payment/account-holder/detail": {
+      "post": {
+        "tags": ["UrubutoPay"],
+        "summary": "Get account holder details",
+        "operationId": "urubutopayAccountHolderDetail",
+        "security": [{ "ApiKeyAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["accountNumber"],
+                "properties": {
+                  "accountNumber": { "type": "string", "example": "6700494283" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Account holder details" }
+        }
+      }
+    },
+
+    "/v1/thirdparty/urubutopay/webhook/callback": {
+      "post": {
+        "tags": ["UrubutoPay"],
+        "summary": "UrubutoPay generic webhook callback",
+        "operationId": "urubutopayWebhookCallback",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object" } } }
+        },
+        "responses": {
+          "200": { "description": "Callback received" }
+        }
+      }
+    },
+
+    "/v1/thirdparty/urubutopay/webhook/payment/notification": {
+      "post": {
+        "tags": ["UrubutoPay"],
+        "summary": "Payment settlement notification from UrubutoPay",
+        "operationId": "urubutopayPaymentNotification",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "referenceId":     { "type": "string" },
+                  "status":          { "type": "string" },
+                  "amount":          { "type": "number" },
+                  "transactionDate": { "type": "string", "format": "date-time" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Notification processed" }
+        }
+      }
+    },
+
+    "/v1/thirdparty/urubutopay/webhook/payment/callback": {
+      "post": {
+        "tags": ["UrubutoPay"],
+        "summary": "Payment callback after initiation (pending/failed/success)",
+        "operationId": "urubutopayPaymentCallback",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "referenceId": { "type": "string" },
+                  "status":      { "type": "string", "enum": ["pending", "success", "failed"] },
+                  "message":     { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Callback processed" }
+        }
+      }
+    },
+
+    "/v1/thirdparty/urubutopay/webhook/payment/reversal": {
+      "post": {
+        "tags": ["UrubutoPay"],
+        "summary": "Payment reversal/cancellation notification",
+        "operationId": "urubutopayReversalNotification",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "referenceId": { "type": "string" },
+                  "reason":      { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Reversal processed" }
+        }
+      }
+    },
+
+    "/v1/newmomo/collection/initiate": {
+      "post": {
+        "tags": ["newMomo Collection"],
+        "summary": "Initiate MoMo collection with webhook callback support",
+        "description": "Same as the original MoMo collection but supports an optional `callbackUrl`. When the transaction reaches a final status the system automatically POSTs the result to `callbackUrl` signed with `X-Moola-Signature`.",
+        "operationId": "newMomoInitiateCollection",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["provider", "customerAccountNumber", "customerName", "amount", "referenceId"],
+                "properties": {
+                  "provider":              { "type": "string", "enum": ["mtn", "airtel"], "example": "mtn" },
+                  "customerAccountNumber": { "type": "string", "example": "250788123456" },
+                  "customerName":          { "type": "string", "example": "John Doe" },
+                  "amount":                { "type": "number", "example": 5000 },
+                  "currencyCode":          { "type": "string", "example": "RWF", "default": "RWF" },
+                  "referenceId":           { "type": "string", "example": "NREF-20260617-001" },
+                  "callbackUrl": {
+                    "type": "string",
+                    "example": "https://your-app.com/hooks/momo",
+                    "description": "OPTIONAL — your endpoint to receive the final status (success/failed)"
+                  },
+                  "additionalProperties": { "type": "object" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": { "description": "Collection initiated (pending)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "400": { "description": "Validation error" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/newmomo/collection/agent/transactions": {
+      "get": {
+        "tags": ["newMomo Collection"],
+        "summary": "Get agent's newMomo collection transactions",
+        "operationId": "newMomoGetAgentCollections",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "status",   "in": "query", "schema": { "type": "string", "enum": ["pending","success","failed"] } },
+          { "name": "provider", "in": "query", "schema": { "type": "string", "enum": ["mtn","airtel"] } },
+          { "$ref": "#/components/parameters/startDate" },
+          { "$ref": "#/components/parameters/endDate" },
+          { "$ref": "#/components/parameters/limitQuery" },
+          { "$ref": "#/components/parameters/offsetQuery" }
+        ],
+        "responses": {
+          "200": { "description": "Agent transactions" }
+        }
+      }
+    },
+
+    "/v1/newmomo/collection": {
+      "get": {
+        "tags": ["newMomo Collection"],
+        "summary": "Get all newMomo collections (admin)",
+        "operationId": "newMomoGetAllCollections",
+        "parameters": [
+          { "name": "status",   "in": "query", "schema": { "type": "string" } },
+          { "name": "provider", "in": "query", "schema": { "type": "string" } },
+          { "name": "agentId",  "in": "query", "schema": { "type": "string" } },
+          { "$ref": "#/components/parameters/startDate" },
+          { "$ref": "#/components/parameters/endDate" },
+          { "$ref": "#/components/parameters/limitQuery" },
+          { "$ref": "#/components/parameters/offsetQuery" }
+        ],
+        "responses": {
+          "200": { "description": "All collections" }
+        }
+      }
+    },
+
+    "/v1/newmomo/collection/{referenceId}": {
+      "get": {
+        "tags": ["newMomo Collection"],
+        "summary": "Get newMomo collection by referenceId",
+        "operationId": "newMomoGetCollectionByRef",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "referenceId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Transaction found" },
+          "404": { "description": "Not found" }
+        }
+      }
+    },
+
+    "/v1/newmomo/collection/{referenceId}/status": {
+      "patch": {
+        "tags": ["newMomo Collection"],
+        "summary": "Manually update newMomo collection status",
+        "operationId": "newMomoUpdateStatus",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "referenceId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status":  { "type": "string", "enum": ["pending","success","failed"] },
+                  "message": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Status updated" }
+        }
+      }
+    },
+
+    "/v1/newmomo/collection/{referenceId}/check-status": {
+      "post": {
+        "tags": ["newMomo Collection"],
+        "summary": "Force-check newMomo transaction status from Azampay",
+        "operationId": "newMomoCheckStatus",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "referenceId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Status result from Azampay" },
+          "404": { "description": "Not found" }
+        }
+      }
+    },
+
+    "/v1/newmomo/webhooks/subscriptions": {
+      "post": {
+        "tags": ["newMomo Webhooks"],
+        "summary": "Register a webhook subscription (callbackUrl)",
+        "description": "Register your app's URL to receive collection.success and collection.failed events. Returns a signing secret — store it to verify `X-Moola-Signature` on incoming deliveries.",
+        "operationId": "newMomoRegisterWebhook",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["clientId", "callbackUrl"],
+                "properties": {
+                  "clientId":    { "type": "string", "example": "client-acme-123" },
+                  "clientName":  { "type": "string", "example": "Acme Finance App" },
+                  "callbackUrl": { "type": "string", "example": "https://acme.com/hooks/moola" },
+                  "events":      { "type": "string", "example": "collection.success,collection.failed" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Subscription registered with signing secret",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "clientId":    { "type": "string" },
+                        "callbackUrl": { "type": "string" },
+                        "events":      { "type": "string" },
+                        "secret":      { "type": "string", "description": "Store securely — verify X-Moola-Signature with this" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": ["newMomo Webhooks"],
+        "summary": "List webhook subscriptions",
+        "operationId": "newMomoListWebhooks",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "clientId", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Subscriptions list" }
+        }
+      }
+    },
+
+    "/v1/newmomo/webhooks/subscriptions/{clientId}": {
+      "delete": {
+        "tags": ["newMomo Webhooks"],
+        "summary": "Deactivate a webhook subscription",
+        "operationId": "newMomoDeleteWebhook",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "clientId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Subscription deactivated" }
+        }
+      }
+    },
+
+    "/v1/newmomo/webhooks/delivery-logs": {
+      "get": {
+        "tags": ["newMomo Webhooks"],
+        "summary": "View webhook delivery attempt logs",
+        "operationId": "newMomoDeliveryLogs",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "referenceId", "in": "query", "schema": { "type": "string" } },
+          { "$ref": "#/components/parameters/limitQuery" },
+          { "$ref": "#/components/parameters/offsetQuery" }
+        ],
+        "responses": {
+          "200": { "description": "Delivery logs" }
+        }
+      }
+    },
+
+    "/v1/newmomo/notification/callback": {
+      "post": {
+        "tags": ["newMomo Collection"],
+        "summary": "Inbound callback from Azampay (newMomo service)",
+        "description": "Called by Azampay. Authenticate with X-Signature, Bearer token, or X-API-Key.",
+        "operationId": "newMomoReceiveCallback",
+        "security": [
+          { "SignatureAuth": [] },
+          { "BearerAuth": [] },
+          { "ApiKeyAuth": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "initiatorReferenceId": { "type": "string" },
+                  "amount":               { "type": "number" },
+                  "status":               { "type": "string" },
+                  "operator":             { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Callback stored" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/newmomo/service-fee": {
+      "post": {
+        "tags": ["newMomo Service Fee"],
+        "summary": "Create a per-agent fee configuration",
+        "description": "Defines how much fee to deduct when crediting an agent's Cyclos float account after a successful newMomo collection. Supports flat AMOUNT or PERCENTAGE. Falls back to 1.5% if no record exists for the agent.",
+        "operationId": "newMomoCreateServiceFee",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fee_type", "fee_amount"],
+                "properties": {
+                  "agentId":              { "type": "string",  "example": "12345", "description": "Agent's Cyclos member ID" },
+                  "agentName":            { "type": "string",  "example": "Agent One" },
+                  "serviceName":          { "type": "string",  "example": "MoMo Collection" },
+                  "serviceCode":          { "type": "string",  "example": "MOMO_COL" },
+                  "cyclosTransferTypeId": { "type": "string",  "example": "129", "description": "Cyclos transfer type used to credit the agent float account" },
+                  "fee_type":             { "type": "string",  "enum": ["AMOUNT", "PERCENTAGE"], "example": "PERCENTAGE" },
+                  "fee_amount":           { "type": "number",  "example": 1.5, "description": "1.5 = 1.5% if PERCENTAGE; or flat RWF amount if AMOUNT" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Service fee created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "400": { "description": "Missing fee_type or fee_amount" },
+          "401": { "description": "Unauthorized" }
+        }
+      },
+      "get": {
+        "tags": ["newMomo Service Fee"],
+        "summary": "List all service fee configurations",
+        "operationId": "newMomoGetAllServiceFees",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "agentId", "in": "query", "schema": { "type": "string" }, "description": "Filter by agent ID" },
+          { "$ref": "#/components/parameters/limitQuery" },
+          { "$ref": "#/components/parameters/offsetQuery" }
+        ],
+        "responses": {
+          "200": { "description": "Service fee list", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/newmomo/service-fee/agent/{agentId}": {
+      "get": {
+        "tags": ["newMomo Service Fee"],
+        "summary": "Get fee configuration by agent ID",
+        "operationId": "newMomoGetServiceFeeByAgent",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "agentId", "in": "path", "required": true, "schema": { "type": "string" }, "example": "12345" }
+        ],
+        "responses": {
+          "200": { "description": "Agent fee config", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "404": { "description": "No fee configured for this agent" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/v1/newmomo/service-fee/{id}": {
+      "get": {
+        "tags": ["newMomo Service Fee"],
+        "summary": "Get service fee by ID",
+        "operationId": "newMomoGetServiceFeeById",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" }, "example": 1 }
+        ],
+        "responses": {
+          "200": { "description": "Service fee record", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "404": { "description": "Not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      },
+      "put": {
+        "tags": ["newMomo Service Fee"],
+        "summary": "Update a service fee configuration",
+        "operationId": "newMomoUpdateServiceFee",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" }, "example": 1 }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "agentId":              { "type": "string" },
+                  "agentName":            { "type": "string" },
+                  "serviceName":          { "type": "string" },
+                  "serviceCode":          { "type": "string" },
+                  "cyclosTransferTypeId": { "type": "string" },
+                  "fee_type":             { "type": "string", "enum": ["AMOUNT", "PERCENTAGE"] },
+                  "fee_amount":           { "type": "number" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessResponse" } } } },
+          "400": { "description": "No valid fields to update" },
+          "404": { "description": "Not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      },
+      "delete": {
+        "tags": ["newMomo Service Fee"],
+        "summary": "Delete a service fee configuration",
+        "operationId": "newMomoDeleteServiceFee",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" }, "example": 1 }
+        ],
+        "responses": {
+          "200": { "description": "Deleted" },
+          "404": { "description": "Not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    }
+
+  }
+}

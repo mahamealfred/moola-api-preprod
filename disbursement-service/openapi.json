@@ -1,0 +1,1010 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "newMomo Collection Service API",
+    "version": "1.0.0",
+    "description": "MoMo collection API with outbound webhook support. Clients can provide a `callbackUrl` when initiating a collection — the system will POST the final transaction status to that URL once Azampay confirms payment.\n\n## Authentication\n\nMost endpoints require a **Bearer JWT** in the `Authorization` header (obtained from the identity-service login).\n\nThe inbound Azampay callback endpoint (`POST /api/notification/callback`) accepts **any one** of:\n- `X-Signature` header — HMAC-SHA256 of the raw body\n- `Authorization: Bearer <token>` — a pre-shared bearer token\n- `X-API-Key` header — a pre-shared API key\n\n## Outbound Webhook\n\nWhen a collection reaches a final status the service will `POST` a signed payload to the `callbackUrl` you provided during initiation. Verify authenticity by computing `HMAC-SHA256(body, your_signing_secret)` and comparing it to the `X-Moola-Signature` header.",
+    "contact": {
+      "name": "DDIN Support",
+      "email": "support@ddin.rw"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:4013",
+      "description": "Local development"
+    },
+    {
+      "url": "https://api.ddin.rw/newmomo",
+      "description": "Production"
+    }
+  ],
+  "tags": [
+    { "name": "Health", "description": "Service health check" },
+    { "name": "Collection", "description": "Initiate and manage MoMo money collections" },
+    { "name": "Webhooks", "description": "Manage outbound webhook subscriptions and delivery logs" },
+    { "name": "Notification", "description": "Inbound callbacks from Azampay (payment provider)" },
+    { "name": "Service Fee", "description": "Configure per-agent collection fees (AMOUNT or PERCENTAGE). Used automatically when crediting agent float accounts after a successful collection." }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT token obtained from the identity-service login endpoint"
+      },
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "Pre-shared API key (for inbound Azampay callback endpoint only)"
+      },
+      "SignatureAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Signature",
+        "description": "HMAC-SHA256 of the raw request body using WEBHOOK_SECRET (for inbound Azampay callback endpoint only)"
+      }
+    },
+    "schemas": {
+      "CollectionTransaction": {
+        "type": "object",
+        "properties": {
+          "id":                    { "type": "integer", "example": 1 },
+          "referenceId":           { "type": "string",  "example": "REF-20260617-001" },
+          "operationReferenceId":  { "type": "string",  "example": "AZM-OP-20260617-ABC123", "nullable": true },
+          "provider":              { "type": "string",  "enum": ["mtn", "airtel"], "example": "mtn" },
+          "customerAccountNumber": { "type": "string",  "example": "250788123456" },
+          "customerName":          { "type": "string",  "example": "John Doe" },
+          "currencyCode":          { "type": "string",  "example": "RWF" },
+          "amount":                { "type": "number",  "example": 5000 },
+          "status":                { "type": "string",  "enum": ["pending", "success", "failed"], "example": "pending" },
+          "message":               { "type": "string",  "example": "Transaction is pending", "nullable": true },
+          "agentId":               { "type": "string",  "example": "12345", "nullable": true },
+          "transactionId":         { "type": "string",  "example": "CYC-TXN-9876", "nullable": true },
+          "callbackUrl":           { "type": "string",  "example": "https://your-app.com/hooks/momo", "nullable": true },
+          "additionalProperties":  { "type": "object",  "nullable": true },
+          "createdAt":             { "type": "string",  "format": "date-time" },
+          "updatedAt":             { "type": "string",  "format": "date-time" }
+        }
+      },
+      "WebhookSubscription": {
+        "type": "object",
+        "properties": {
+          "id":          { "type": "integer", "example": 1 },
+          "clientId":    { "type": "string",  "example": "client-abc-123" },
+          "clientName":  { "type": "string",  "example": "Acme Finance App", "nullable": true },
+          "callbackUrl": { "type": "string",  "example": "https://acme.com/hooks/moola" },
+          "events":      { "type": "string",  "example": "collection.success,collection.failed" },
+          "active":      { "type": "integer", "example": 1 },
+          "createdAt":   { "type": "string",  "format": "date-time" },
+          "updatedAt":   { "type": "string",  "format": "date-time" }
+        }
+      },
+      "WebhookDeliveryLog": {
+        "type": "object",
+        "properties": {
+          "id":              { "type": "integer", "example": 42 },
+          "referenceId":     { "type": "string",  "example": "REF-20260617-001" },
+          "callbackUrl":     { "type": "string",  "example": "https://acme.com/hooks/moola" },
+          "event":           { "type": "string",  "example": "collection.success" },
+          "httpStatus":      { "type": "integer", "example": 200,     "nullable": true },
+          "deliveryStatus":  { "type": "string",  "enum": ["pending", "delivered", "failed"], "example": "delivered" },
+          "attemptCount":    { "type": "integer", "example": 1 },
+          "maxAttempts":     { "type": "integer", "example": 5 },
+          "nextRetryAt":     { "type": "string",  "format": "date-time", "nullable": true },
+          "lastAttemptAt":   { "type": "string",  "format": "date-time", "nullable": true },
+          "createdAt":       { "type": "string",  "format": "date-time" },
+          "updatedAt":       { "type": "string",  "format": "date-time" }
+        }
+      },
+      "WebhookPayload": {
+        "description": "Payload the service POSTs to your callbackUrl when a transaction reaches a final status",
+        "type": "object",
+        "properties": {
+          "event":     { "type": "string", "enum": ["collection.success", "collection.failed"], "example": "collection.success" },
+          "timestamp": { "type": "string", "format": "date-time" },
+          "data":      { "$ref": "#/components/schemas/CollectionTransaction" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": false },
+          "message": { "type": "string",  "example": "Error description" },
+          "error":   { "type": "string",  "example": "Detailed error message", "nullable": true }
+        }
+      },
+      "Pagination": {
+        "type": "object",
+        "properties": {
+          "limit":  { "type": "integer", "example": 100 },
+          "offset": { "type": "integer", "example": 0 }
+        }
+      },
+      "ServiceFee": {
+        "type": "object",
+        "properties": {
+          "ID":                   { "type": "integer", "example": 1 },
+          "agentId":              { "type": "string",  "example": "12345", "nullable": true },
+          "agentName":            { "type": "string",  "example": "Agent One", "nullable": true },
+          "serviceName":          { "type": "string",  "example": "MoMo Collection", "nullable": true },
+          "serviceCode":          { "type": "string",  "example": "MOMO_COL", "nullable": true },
+          "cyclosTransferTypeId": { "type": "string",  "example": "129", "nullable": true, "description": "Cyclos transfer type ID used when crediting the agent's float account" },
+          "fee_type":             { "type": "string",  "enum": ["AMOUNT", "PERCENTAGE"], "example": "PERCENTAGE" },
+          "fee_amount":           { "type": "number",  "example": 1.5, "description": "Fee value — interpreted as a percentage (0–100) or flat amount depending on fee_type" },
+          "date":                 { "type": "string",  "format": "date-time" }
+        }
+      },
+      "FeePreview": {
+        "type": "object",
+        "description": "Result of resolving the agent fee for a given amount",
+        "properties": {
+          "fee":                  { "type": "number", "example": 75.00 },
+          "netAmount":            { "type": "number", "example": 4925.00 },
+          "fee_type":             { "type": "string", "example": "PERCENTAGE" },
+          "fee_amount":           { "type": "number", "example": 1.5 },
+          "cyclosTransferTypeId": { "type": "string", "example": "129", "nullable": true },
+          "source":               { "type": "string", "enum": ["service_fee", "default"], "example": "service_fee" }
+        }
+      }
+    },
+    "parameters": {
+      "referenceId": {
+        "name": "referenceId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" },
+        "description": "The unique reference ID of the collection transaction",
+        "example": "REF-20260617-001"
+      },
+      "limitQuery": {
+        "name": "limit",
+        "in": "query",
+        "schema": { "type": "integer", "default": 100, "minimum": 1, "maximum": 500 },
+        "description": "Maximum number of records to return"
+      },
+      "offsetQuery": {
+        "name": "offset",
+        "in": "query",
+        "schema": { "type": "integer", "default": 0, "minimum": 0 },
+        "description": "Number of records to skip (pagination offset)"
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Health check",
+        "description": "Returns service status and timestamp. No authentication required.",
+        "operationId": "healthCheck",
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status":    { "type": "string", "example": "ok" },
+                    "service":   { "type": "string", "example": "newmomo-collection-service" },
+                    "timestamp": { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/collection/initiate": {
+      "post": {
+        "tags": ["Collection"],
+        "summary": "Initiate a MoMo collection",
+        "description": "Requests a payment from a customer's mobile money account via Azampay. The transaction is stored as `pending`. A background job polls Azampay every minute and updates the status.\n\nOnce the status changes to `success` or `failed`, the service will POST the result to your `callbackUrl` (if provided) signed with `X-Moola-Signature`.",
+        "operationId": "initiateCollection",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["provider", "customerAccountNumber", "customerName", "amount", "referenceId"],
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": ["mtn", "airtel"],
+                    "example": "mtn",
+                    "description": "Mobile money provider"
+                  },
+                  "customerAccountNumber": {
+                    "type": "string",
+                    "example": "250788123456",
+                    "description": "Customer's mobile money phone number"
+                  },
+                  "customerName": {
+                    "type": "string",
+                    "example": "John Doe",
+                    "description": "Customer's full name"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "example": 5000,
+                    "description": "Amount to collect (must be greater than 0)"
+                  },
+                  "currencyCode": {
+                    "type": "string",
+                    "example": "RWF",
+                    "default": "RWF",
+                    "description": "ISO 4217 currency code"
+                  },
+                  "referenceId": {
+                    "type": "string",
+                    "example": "REF-20260617-001",
+                    "description": "Your unique reference ID for this transaction (must be unique)"
+                  },
+                  "callbackUrl": {
+                    "type": "string",
+                    "example": "https://your-app.com/hooks/momo",
+                    "description": "OPTIONAL — The URL where the system will POST the final transaction status (success or failed). The request will include an X-Moola-Signature header you can use to verify authenticity."
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "example": { "orderId": "ORD-9876" },
+                    "description": "Any extra key-value pairs to attach to the transaction"
+                  }
+                }
+              },
+              "examples": {
+                "basicWithWebhook": {
+                  "summary": "Collection with webhook callback",
+                  "value": {
+                    "provider": "mtn",
+                    "customerAccountNumber": "250788123456",
+                    "customerName": "John Doe",
+                    "amount": 5000,
+                    "currencyCode": "RWF",
+                    "referenceId": "REF-20260617-001",
+                    "callbackUrl": "https://your-app.com/hooks/momo",
+                    "additionalProperties": { "orderId": "ORD-9876" }
+                  }
+                },
+                "basicNoWebhook": {
+                  "summary": "Collection without webhook (poll for status manually)",
+                  "value": {
+                    "provider": "airtel",
+                    "customerAccountNumber": "250733654321",
+                    "customerName": "Jane Smith",
+                    "amount": 1000,
+                    "currencyCode": "RWF",
+                    "referenceId": "REF-20260617-002"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Collection request accepted and sent to Azampay. Status is `pending` — the final result will be delivered to your `callbackUrl` or you can poll GET /api/collection/{referenceId}.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string",  "example": "Money collection initiated successfully" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "referenceId":          { "type": "string", "example": "REF-20260617-001" },
+                        "operationReferenceId": { "type": "string", "example": "AZM-OP-20260617-ABC123", "nullable": true },
+                        "status":               { "type": "string", "example": "pending" },
+                        "transactionMessage":   { "type": "string", "example": "Request submitted successfully" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing required fields, duplicate referenceId, or invalid amount",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "examples": {
+                  "missingFields": {
+                    "value": { "success": false, "message": "Required fields: provider, customerAccountNumber, customerName, amount, referenceId" }
+                  },
+                  "duplicateRef": {
+                    "value": { "success": false, "message": "referenceId already exists" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Missing or invalid JWT token", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "429": { "description": "Rate limit exceeded (10 requests per agent/phone per 5 minutes)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "500": { "description": "Internal server error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/collection/agent/transactions": {
+      "get": {
+        "tags": ["Collection"],
+        "summary": "Get agent's own transactions",
+        "description": "Returns all collection transactions belonging to the authenticated agent (agentId is extracted from the JWT).",
+        "operationId": "getAgentCollections",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["pending", "success", "failed"] },
+            "description": "Filter by transaction status"
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["mtn", "airtel"] },
+            "description": "Filter by payment provider"
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "schema": { "type": "string", "format": "date-time" },
+            "description": "Filter transactions created on or after this date (ISO 8601)"
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "schema": { "type": "string", "format": "date-time" },
+            "description": "Filter transactions created on or before this date (ISO 8601)"
+          },
+          { "$ref": "#/components/parameters/limitQuery" },
+          { "$ref": "#/components/parameters/offsetQuery" }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of the agent's transactions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success":    { "type": "boolean", "example": true },
+                    "count":      { "type": "integer", "example": 5 },
+                    "data":       { "type": "array", "items": { "$ref": "#/components/schemas/CollectionTransaction" } },
+                    "pagination": { "$ref": "#/components/schemas/Pagination" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Unauthorized", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/collection": {
+      "get": {
+        "tags": ["Collection"],
+        "summary": "Get all transactions (admin)",
+        "description": "Returns all collection transactions across all agents. No authentication required on this endpoint — secure at the network/gateway level for internal/admin use.",
+        "operationId": "getAllCollections",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["pending", "success", "failed"] }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["mtn", "airtel"] }
+          },
+          {
+            "name": "agentId",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Filter by a specific agent ID"
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "schema": { "type": "string", "format": "date-time" }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "schema": { "type": "string", "format": "date-time" }
+          },
+          { "$ref": "#/components/parameters/limitQuery" },
+          { "$ref": "#/components/parameters/offsetQuery" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of all transactions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success":    { "type": "boolean" },
+                    "count":      { "type": "integer" },
+                    "data":       { "type": "array", "items": { "$ref": "#/components/schemas/CollectionTransaction" } },
+                    "filters":    { "type": "object" },
+                    "pagination": { "$ref": "#/components/schemas/Pagination" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/collection/{referenceId}": {
+      "get": {
+        "tags": ["Collection"],
+        "summary": "Get transaction by referenceId",
+        "description": "Fetch a single collection transaction using your unique referenceId.",
+        "operationId": "getCollectionByReference",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/referenceId" }],
+        "responses": {
+          "200": {
+            "description": "Transaction found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "data":    { "$ref": "#/components/schemas/CollectionTransaction" }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "Transaction not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "401": { "description": "Unauthorized", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/collection/{referenceId}/status": {
+      "patch": {
+        "tags": ["Collection"],
+        "summary": "Manually update transaction status",
+        "description": "Override the status of a transaction. Used for admin corrections.",
+        "operationId": "updateCollectionStatus",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/referenceId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status":  { "type": "string", "enum": ["pending", "success", "failed"], "example": "failed" },
+                  "message": { "type": "string", "example": "Manually marked as failed by admin", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string",  "example": "Status updated successfully" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "referenceId or status missing", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "401": { "description": "Unauthorized", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/collection/{referenceId}/check-status": {
+      "post": {
+        "tags": ["Collection"],
+        "summary": "Force-check transaction status from Azampay",
+        "description": "Immediately queries Azampay for the latest status of a transaction instead of waiting for the background job.",
+        "operationId": "checkTransactionStatus",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/referenceId" }],
+        "requestBody": {
+          "required": false,
+          "content": { "application/json": { "schema": { "type": "object" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Status successfully retrieved from Azampay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string",  "example": "Transaction status checked successfully" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "referenceId":    { "type": "string" },
+                        "oldStatus":      { "type": "string" },
+                        "newStatus":      { "type": "string" },
+                        "azampayResponse": { "type": "object" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "Transaction not found or no operationReferenceId available", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "401": { "description": "Unauthorized", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/webhooks/subscriptions": {
+      "post": {
+        "tags": ["Webhooks"],
+        "summary": "Register a webhook subscription",
+        "description": "Register your application's `callbackUrl` to receive collection status events. The response contains a **signing secret** — store it securely. You will use it to verify the `X-Moola-Signature` header on every incoming webhook delivery.\n\nAlternatively, instead of registering a subscription here, you can simply provide `callbackUrl` inline in the `POST /api/collection/initiate` body.",
+        "operationId": "registerWebhookSubscription",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["clientId", "callbackUrl"],
+                "properties": {
+                  "clientId": {
+                    "type": "string",
+                    "example": "client-acme-123",
+                    "description": "Your unique client identifier"
+                  },
+                  "clientName": {
+                    "type": "string",
+                    "example": "Acme Finance App",
+                    "description": "Human-readable name for your app"
+                  },
+                  "callbackUrl": {
+                    "type": "string",
+                    "example": "https://acme.com/hooks/moola",
+                    "description": "The URL the system will POST events to"
+                  },
+                  "events": {
+                    "type": "string",
+                    "example": "collection.success,collection.failed",
+                    "default": "collection.success,collection.failed",
+                    "description": "Comma-separated list of events to subscribe to"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Subscription registered. Save the returned `secret` — it will not be shown again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string",  "example": "Webhook subscription registered successfully" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "clientId":    { "type": "string", "example": "client-acme-123" },
+                        "callbackUrl": { "type": "string", "example": "https://acme.com/hooks/moola" },
+                        "events":      { "type": "string", "example": "collection.success,collection.failed" },
+                        "secret": {
+                          "type": "string",
+                          "example": "a3f8b2c1d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1",
+                          "description": "HMAC-SHA256 signing secret. Compute HMAC(body, secret) and compare to X-Moola-Signature to verify webhook authenticity."
+                        },
+                        "note": { "type": "string", "example": "Store this secret securely. Use it to verify the X-Moola-Signature header on incoming webhooks." }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing clientId / callbackUrl or invalid URL",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "401": { "description": "Unauthorized", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      },
+      "get": {
+        "tags": ["Webhooks"],
+        "summary": "List webhook subscriptions",
+        "description": "Returns all webhook subscriptions. Pass `clientId` to filter to a specific client.",
+        "operationId": "listWebhookSubscriptions",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Filter by client ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of subscriptions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "count":   { "type": "integer" },
+                    "data":    { "type": "array", "items": { "$ref": "#/components/schemas/WebhookSubscription" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Unauthorized", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/webhooks/subscriptions/{clientId}": {
+      "delete": {
+        "tags": ["Webhooks"],
+        "summary": "Deactivate a webhook subscription",
+        "description": "Sets the subscription to inactive. The record is kept in the database.",
+        "operationId": "deleteWebhookSubscription",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "client-acme-123"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Subscription deactivated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string",  "example": "Webhook subscription deactivated" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Unauthorized", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/webhooks/delivery-logs": {
+      "get": {
+        "tags": ["Webhooks"],
+        "summary": "View webhook delivery logs",
+        "description": "Returns the history of all outbound webhook delivery attempts with their HTTP status codes, retry counts, and delivery status.",
+        "operationId": "listDeliveryLogs",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "referenceId",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Filter logs for a specific transaction referenceId"
+          },
+          { "$ref": "#/components/parameters/limitQuery" },
+          { "$ref": "#/components/parameters/offsetQuery" }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of delivery log entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success":    { "type": "boolean" },
+                    "count":      { "type": "integer" },
+                    "data":       { "type": "array", "items": { "$ref": "#/components/schemas/WebhookDeliveryLog" } },
+                    "pagination": { "$ref": "#/components/schemas/Pagination" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Unauthorized", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/notification/callback": {
+      "post": {
+        "tags": ["Notification"],
+        "summary": "Receive inbound callback from Azampay",
+        "description": "This endpoint is called by Azampay (the payment provider) when a transaction status changes on their side. You do not call this endpoint directly.\n\nAuthentication: provide **one** of:\n- `X-Signature` header — `HMAC-SHA256(rawBody, WEBHOOK_SECRET)`\n- `Authorization: Bearer <token>` — pre-shared bearer token\n- `X-API-Key` header — pre-shared API key",
+        "operationId": "receiveCallback",
+        "security": [
+          { "SignatureAuth": [] },
+          { "BearerAuth": [] },
+          { "ApiKeyAuth": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "initiatorReferenceId": { "type": "string", "example": "REF-20260617-001" },
+                  "fspReferenceId":       { "type": "string", "example": "FSP-9876", "nullable": true },
+                  "pgReferenceId":        { "type": "string", "example": "PG-5432",  "nullable": true },
+                  "amount":               { "type": "number", "example": 5000 },
+                  "status":               { "type": "string", "example": "success" },
+                  "message":              { "type": "string", "example": "Transaction completed" },
+                  "operator":             { "type": "string", "example": "MTN" }
+                }
+              },
+              "example": {
+                "initiatorReferenceId": "REF-20260617-001",
+                "fspReferenceId": "FSP-9876",
+                "pgReferenceId": "PG-5432",
+                "amount": 5000,
+                "status": "success",
+                "message": "Transaction completed successfully",
+                "operator": "MTN"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Callback received and stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string",  "example": "Callback received and stored" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "initiatorReferenceId": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Invalid or missing authentication", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+
+    "/api/service-fee": {
+      "post": {
+        "tags": ["Service Fee"],
+        "summary": "Create a service fee configuration for an agent",
+        "description": "Defines how much fee to deduct when crediting the agent's Cyclos float account after a successful collection. If no fee is configured for an agent, the system falls back to a default 1.5% deduction.",
+        "operationId": "createServiceFee",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fee_type", "fee_amount"],
+                "properties": {
+                  "agentId":              { "type": "string",  "example": "12345", "description": "Agent's Cyclos member ID" },
+                  "agentName":            { "type": "string",  "example": "Agent One" },
+                  "serviceName":          { "type": "string",  "example": "MoMo Collection" },
+                  "serviceCode":          { "type": "string",  "example": "MOMO_COL" },
+                  "cyclosTransferTypeId": { "type": "string",  "example": "129", "description": "Cyclos transfer type ID used to credit agent float" },
+                  "fee_type":             { "type": "string",  "enum": ["AMOUNT", "PERCENTAGE"], "example": "PERCENTAGE" },
+                  "fee_amount":           { "type": "number",  "example": 1.5, "description": "1.5 means 1.5% if PERCENTAGE; or flat RWF amount if AMOUNT" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Service fee created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string",  "example": "Service fee created" },
+                    "data":    { "$ref": "#/components/schemas/ServiceFee" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Missing fee_type or fee_amount", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "401": { "description": "Unauthorized" }
+        }
+      },
+      "get": {
+        "tags": ["Service Fee"],
+        "summary": "List all service fee configurations",
+        "operationId": "getAllServiceFees",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "agentId", "in": "query", "schema": { "type": "string" }, "description": "Filter by agent ID" },
+          { "name": "limit",   "in": "query", "schema": { "type": "integer", "default": 100 } },
+          { "name": "offset",  "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Service fee list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "count":   { "type": "integer" },
+                    "data":    { "type": "array", "items": { "$ref": "#/components/schemas/ServiceFee" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/api/service-fee/agent/{agentId}": {
+      "get": {
+        "tags": ["Service Fee"],
+        "summary": "Get service fee by agent ID",
+        "operationId": "getServiceFeeByAgent",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "agentId", "in": "path", "required": true, "schema": { "type": "string" }, "example": "12345" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Agent fee configuration",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "success": { "type": "boolean" }, "data": { "$ref": "#/components/schemas/ServiceFee" } } } } }
+          },
+          "404": { "description": "No fee configured for this agent" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+
+    "/api/service-fee/{id}": {
+      "get": {
+        "tags": ["Service Fee"],
+        "summary": "Get service fee by ID",
+        "operationId": "getServiceFeeById",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" }, "example": 1 }
+        ],
+        "responses": {
+          "200": {
+            "description": "Service fee record",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "success": { "type": "boolean" }, "data": { "$ref": "#/components/schemas/ServiceFee" } } } } }
+          },
+          "404": { "description": "Not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      },
+      "put": {
+        "tags": ["Service Fee"],
+        "summary": "Update a service fee configuration",
+        "operationId": "updateServiceFee",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" }, "example": 1 }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "agentId":              { "type": "string"  },
+                  "agentName":            { "type": "string"  },
+                  "serviceName":          { "type": "string"  },
+                  "serviceCode":          { "type": "string"  },
+                  "cyclosTransferTypeId": { "type": "string"  },
+                  "fee_type":             { "type": "string",  "enum": ["AMOUNT", "PERCENTAGE"] },
+                  "fee_amount":           { "type": "number"  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated service fee",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "success": { "type": "boolean" }, "message": { "type": "string" }, "data": { "$ref": "#/components/schemas/ServiceFee" } } } } }
+          },
+          "400": { "description": "No valid fields provided" },
+          "404": { "description": "Not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      },
+      "delete": {
+        "tags": ["Service Fee"],
+        "summary": "Delete a service fee configuration",
+        "operationId": "deleteServiceFee",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" }, "example": 1 }
+        ],
+        "responses": {
+          "200": { "description": "Service fee deleted", "content": { "application/json": { "schema": { "type": "object", "properties": { "success": { "type": "boolean" }, "message": { "type": "string" }, "data": { "$ref": "#/components/schemas/ServiceFee" } } } } } },
+          "404": { "description": "Not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    }
+  },
+  "x-webhook-docs": {
+    "title": "Outbound Webhook — what your callbackUrl receives",
+    "description": "When a collection reaches a final status the service sends a POST request to your callbackUrl.",
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Moola-Event": "collection.success | collection.failed",
+      "X-Moola-Timestamp": "2026-06-17T10:30:00.000Z",
+      "X-Moola-Signature": "HMAC-SHA256(body, WEBHOOK_SIGNING_SECRET) in hex"
+    },
+    "verification": "Compute HMAC-SHA256 of the raw request body using your signing secret and compare to X-Moola-Signature",
+    "examplePayload": {
+      "event": "collection.success",
+      "timestamp": "2026-06-17T10:30:00.000Z",
+      "data": {
+        "referenceId": "REF-20260617-001",
+        "operationReferenceId": "AZM-OP-20260617-ABC123",
+        "provider": "mtn",
+        "customerAccountNumber": "250788123456",
+        "customerName": "John Doe",
+        "currencyCode": "RWF",
+        "amount": 5000,
+        "status": "success",
+        "message": "Transaction completed successfully",
+        "agentId": "12345",
+        "transactionId": "CYC-TXN-9876",
+        "callbackUrl": "https://your-app.com/hooks/momo",
+        "createdAt": "2026-06-17T10:25:00.000Z",
+        "updatedAt": "2026-06-17T10:30:00.000Z"
+      }
+    }
+  }
+}

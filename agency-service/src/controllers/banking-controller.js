@@ -12,20 +12,16 @@ import { createResponse, createErrorResponse } from '@moola/shared';
 
 dotenv.config();
 
-
-const AGENT_CODE = process.env.AGENT_CODE ;
-const PIN = process.env.AGENT_PIN ; 
+const AGENT_CODE = process.env.AGENT_CODE;
+const PIN = process.env.AGENT_PIN;
 const AFFCODE = 'ERW';
 const SOURCE_CODE = 'DDIN';
-const sourceIp = "10.8.245.9"
+const sourceIp = "10.8.245.9";
 const ccy = "RWF";
-const CHANNEL="API"
-const REQUEST_TYPE = "ACCOUNT_OPENING"; // Added missing REQUEST_TYPE constant
-  const requestId = generateRequestId();
+const CHANNEL = "API";
+const REQUEST_TYPE = "ACCOUNT_OPENING";
 
-
-
-//Account opening
+// Account opening
 export const openAccount = async (req, res) => {
   const {
     firstname,
@@ -53,14 +49,13 @@ export const openAccount = async (req, res) => {
     logger.warn('Missing required fields in account opening payload', req.body);
     return res.status(400).json(createErrorResponse('validation.missing_required_fields', req.language, 400));
   }
-   const amountFormatted = parseFloat(amount).toFixed(2);
+
+  const amountFormatted = parseFloat(amount).toFixed(2);
   const destinationAccount = identityNo;
   const requestId = generateRequestId();
-  const requestToken = generateRequestToken(AFFCODE,requestId,AGENT_CODE,SOURCE_CODE,sourceIp);
-  const tokenString = sourceIp + requestId + AGENT_CODE + ccy + destinationAccount+ amountFormatted + PIN;
+  const requestToken = generateRequestToken(AFFCODE, requestId, AGENT_CODE, SOURCE_CODE, sourceIp);
+  const tokenString = sourceIp + requestId + AGENT_CODE + ccy + destinationAccount + amountFormatted + PIN;
   const transactiontoken = CryptoJS.SHA512(tokenString).toString();
-  // Destination account is usually mobile number or identity number (adjust as per API docs)
-  
 
   const payload = {
     header: {
@@ -98,6 +93,7 @@ export const openAccount = async (req, res) => {
     },
     data: payload,
     maxBodyLength: Infinity,
+    timeout: 30000, // Add timeout
   };
 
   try {
@@ -115,7 +111,7 @@ export const openAccount = async (req, res) => {
       }));
     }
   } catch (error) {
-    logger.error(' Account opening error', {
+    logger.error('Account opening error', {
       requestId,
       error: error?.response?.data || error.message,
     });
@@ -126,7 +122,7 @@ export const openAccount = async (req, res) => {
   }
 };
 
-//Cash In
+// Cash In
 export const executeEcoCashIn = async (req, res) => {
   const {
     amount,
@@ -137,17 +133,17 @@ export const executeEcoCashIn = async (req, res) => {
     narration,
   } = req.body;
 
-  if (!amount || !sendername || !senderphone || !senderaccount || !ccy ) {
+  if (!amount || !sendername || !senderphone || !senderaccount || !ccy) {
     logger.warn('Missing required fields in EcoCashIn request', req.body);
     return res.status(400).json(createErrorResponse('validation.missing_deposit_fields', req.language, 400));
   }
 
-   const authHeader = req.headers['authorization'];
+  const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
 
   let agent_name = 'UnknownAgent';
   let userAuth = null;
-  let agent_id = 0
+  let agent_id = 0;
 
   try {
     const decodedToken = await new Promise((resolve, reject) =>
@@ -156,14 +152,16 @@ export const executeEcoCashIn = async (req, res) => {
       )
     );
 
-    agent_name = decodedToken.name;
+    agent_name = decodedToken.name || 'UnknownAgent';
     userAuth = decodedToken.userAuth;
-    agent_id=decodedToken.id
+    agent_id = decodedToken.id || 0;
   } catch (err) {
     logger.warn('Invalid token', { error: err.message });
     return res.status(401).json(createErrorResponse('authentication.invalid_token', req.language, 401));
   }
-let description= `EcoCash Deposit - Amount: ${amount}, Sender: ${sendername}, Phone: ${senderphone}, Account: ${senderaccount}, Narration: ${narration}, Currency: ${ccy}`
+
+  let description = `EcoCash Deposit - Amount: ${amount}, Sender: ${sendername}, Phone: ${senderphone}, Account: ${senderaccount}, Narration: ${narration}, Currency: ${ccy}`;
+  
   const payload = buildEcoCashInPayload({
     amount,
     sendername,
@@ -183,6 +181,7 @@ let description= `EcoCash Deposit - Amount: ${amount}, Sender: ${sendername}, Ph
       Authorization: `Basic ${userAuth}`,
     },
     data: JSON.stringify(payload),
+    timeout: 30000, // Add timeout
   };
 
   try {
@@ -195,6 +194,7 @@ let description= `EcoCash Deposit - Amount: ${amount}, Sender: ${sendername}, Ph
 
     if (response.status === 200) {
       await ecoCashDepositService(req, res, response, description, agent_id, agent_name);
+      return; // Prevent double response
     }
 
     return res.status(502).json(createErrorResponse('banking.unexpected_response', req.language, 502));
@@ -207,6 +207,7 @@ let description= `EcoCash Deposit - Amount: ${amount}, Sender: ${sendername}, Ph
       status,
       errorDetails,
       coreError,
+      message: error.message,
     });
 
     if (status === 400) {
@@ -229,14 +230,20 @@ let description= `EcoCash Deposit - Amount: ${amount}, Sender: ${sendername}, Ph
       return res.status(404).json(createErrorResponse('banking.account_not_found', req.language, 404));
     }
 
+    // Handle connection errors
+    if (error.code === 'ECONNRESET' || error.code === 'ETIMEDOUT') {
+      return res.status(503).json(createErrorResponse('banking.service_unavailable', req.language, 503, {
+        error: 'External service is currently unavailable. Please try again later.'
+      }));
+    }
+
     return res.status(500).json(createErrorResponse('banking.ecocash_in_error', req.language, 500, {
       error: coreError || error.message,
     }));
   }
 };
 
-//CashOut 
-//Cash Out n
+// Cash Out
 export const executeEcoCashOut = async (req, res) => {
   const {
     amount,
@@ -247,14 +254,39 @@ export const executeEcoCashOut = async (req, res) => {
     narration,
   } = req.body;
 
-  if (!amount || !sendername || !senderphone || !senderaccount || !ccy ) {
+  if (!amount || !sendername || !senderphone || !senderaccount || !ccy) {
     logger.warn('Missing required fields in EcoCashOut request', req.body);
     return res.status(400).json(createErrorResponse('validation.missing_withdraw_fields', req.language, 400));
   }
 
-
+  // Get user info from token
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
   
-  let description= `EcoCash withdraw - Amount: ${amount}, Sender: ${sendername}, Phone: ${senderphone}, Account: ${senderaccount}, Narration: ${narration}, Currency: ${ccy}`
+  const username = process.env.AGENCY_BANKING_USERNAME;
+  const password = process.env.AGENCY_BANKING_USERPASS;
+  const agencyBankingUserAuth = Buffer.from(`${username}:${password}`).toString('base64');
+
+  let agent_name = 'UnknownAgent';
+  let userId = null;
+  
+  try {
+    if (token) {
+      const decodedToken = await new Promise((resolve, reject) =>
+        jwt.verify(token, process.env.JWT_SECRET, (err, user) =>
+          err ? reject(err) : resolve(user)
+        )
+      );
+      userId = decodedToken.id;
+      agent_name = decodedToken.name || 'UnknownAgent';
+    }
+  } catch (err) {
+    logger.warn('Invalid token', { error: err.message });
+    // Continue without user info - don't return error, just use default values
+  }
+
+  let description = `EcoCash withdraw - Amount: ${amount}, Sender: ${sendername}, Phone: ${senderphone}, Account: ${senderaccount}, Narration: ${narration}, Currency: ${ccy}`;
+  
   const payload = buildEcoCashOutPayload({
     amount,
     sendername,
@@ -262,7 +294,7 @@ export const executeEcoCashOut = async (req, res) => {
     senderaccount,
     narration,
     ccy,
-    subagentcode:userId
+    subagentcode: userId || 0 // Default to 0 if userId is null
   });
 
   const config = {
@@ -274,6 +306,7 @@ export const executeEcoCashOut = async (req, res) => {
       Authorization: `Basic ${agencyBankingUserAuth}`,
     },
     data: JSON.stringify(payload),
+    timeout: 30000, // Add timeout
   };
 
   try {
@@ -285,13 +318,12 @@ export const executeEcoCashOut = async (req, res) => {
     });
 
     if (response.status === 200) {
-      await ecoCashDepositService(req,res,response,description,agent_id)
-      
+      await ecoCashDepositService(req, res, response, description, userId || 0, agent_name);
+      return; // Prevent double response
     }
 
     return res.status(502).json(createErrorResponse('banking.unexpected_response', req.language, 502));
   } catch (error) {
-    
     const status = error?.response?.status;
     const errorDetails = error?.response?.data?.errorDetails;
     const coreError = error?.response?.data;
@@ -300,6 +332,7 @@ export const executeEcoCashOut = async (req, res) => {
       status,
       errorDetails,
       coreError,
+      message: error.message,
     });
 
     if (status === 400) {
@@ -322,12 +355,20 @@ export const executeEcoCashOut = async (req, res) => {
       return res.status(404).json(createErrorResponse('banking.account_not_found', req.language, 404));
     }
 
+    // Handle connection errors
+    if (error.code === 'ECONNRESET' || error.code === 'ETIMEDOUT') {
+      return res.status(503).json(createErrorResponse('banking.service_unavailable', req.language, 503, {
+        error: 'External service is currently unavailable. Please try again later.'
+      }));
+    }
+
     return res.status(500).json(createErrorResponse('banking.ecocash_out_error', req.language, 500, {
       error: coreError || error.message,
     }));
   }
 };
-//Cash Out Using express cash token 
+
+// Cash Out Using express cash token
 export const executeEcoCashOutExpressCashToken = async (req, res) => {
   const {
     amount,
@@ -337,42 +378,55 @@ export const executeEcoCashOutExpressCashToken = async (req, res) => {
     ccy
   } = req.body;
 
-  if (!amount || !receivername|| !thirdpartyphonenumber || !cashToken || !ccy ) {
+  if (!amount || !receivername || !thirdpartyphonenumber || !cashToken || !ccy) {
     logger.warn('Missing required fields in EcoCashOutExpressCashToken request', req.body);
     return res.status(400).json(createErrorResponse('validation.missing_withdraw_fields', req.language, 400));
   }
 
-   const authHeader = req.headers['authorization'];
+  const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
-   const username = process.env.AGENCY_BANKING_USERNAME;
-   const password = process.env.AGENCY_BANKING_USERPASS
-   const agencyBankingUserAuth = Buffer.from(`${username}:${password}`).toString('base64');
+  
+  const username = process.env.AGENCY_BANKING_USERNAME;
+  const password = process.env.AGENCY_BANKING_USERPASS;
+  
+  // Make sure username and password are defined
+  if (!username || !password) {
+    logger.error('Agency banking credentials not configured');
+    return res.status(500).json(createErrorResponse('common.server_error', req.language, 500, {
+      error: 'Service configuration error'
+    }));
+  }
+  
+  const agencyBankingUserAuth = Buffer.from(`${username}:${password}`).toString('base64');
 
   let agent_name = 'UnknownAgent';
-  let userAuth = null;
   let userId = null;
-  try {
-    const decodedToken = await new Promise((resolve, reject) =>
-      jwt.verify(token, process.env.JWT_SECRET, (err, user) =>
-        err ? reject(err) : resolve(user)
-      )
-    );
 
-    userId = decodedToken.id;
-    agent_name = decodedToken.name || 'UnknownAgent';
-    userAuth = decodedToken.userAuth;
+  try {
+    if (token) {
+      const decodedToken = await new Promise((resolve, reject) =>
+        jwt.verify(token, process.env.JWT_SECRET, (err, user) =>
+          err ? reject(err) : resolve(user)
+        )
+      );
+
+      userId = decodedToken.id || 0;
+      agent_name = decodedToken.name || 'UnknownAgent';
+    }
   } catch (err) {
     logger.warn('Invalid token', { error: err.message });
-    return res.status(401).json(createErrorResponse('authentication.invalid_token', req.language, 401));
+    // Continue with default values
   }
-  let description= `EcoCash withdraw - Amount: ${amount}, Sender: ${receivername}, Phone: ${thirdpartyphonenumber}, Token: ${cashToken}, Currency: ${ccy}`
+
+  let description = `EcoCash withdraw - Amount: ${amount}, Receiver: ${receivername}, Phone: ${thirdpartyphonenumber}, Token: ${cashToken}, Currency: ${ccy}`;
+  
   const payload = buildEcoCashOutPayload({
     amount,
     receivername,
     thirdpartyphonenumber,
     cashToken,
     ccy,
-    subagentcode:userId
+    subagentcode: userId || 0 // Default to 0 if userId is null
   });
 
   const config = {
@@ -384,6 +438,7 @@ export const executeEcoCashOutExpressCashToken = async (req, res) => {
       Authorization: `Basic ${agencyBankingUserAuth}`,
     },
     data: JSON.stringify(payload),
+    timeout: 30000, // Add timeout to prevent hanging
   };
 
   try {
@@ -395,12 +450,13 @@ export const executeEcoCashOutExpressCashToken = async (req, res) => {
     });
 
     if (response.status === 200) {
-      await expressCashTokenService(req, res, response, description, userId, agent_name);
+      // The service will handle the response - don't send another response
+      await expressCashTokenService(req, res, response, description, userId || 0, agent_name);
+      return; // IMPORTANT: Return here to prevent further response sending
     }
 
     return res.status(502).json(createErrorResponse('banking.unexpected_response', req.language, 502));
   } catch (error) {
-    
     const status = error?.response?.status;
     const errorDetails = error?.response?.data?.errorDetails;
     const coreError = error?.response?.data;
@@ -409,7 +465,17 @@ export const executeEcoCashOutExpressCashToken = async (req, res) => {
       status,
       errorDetails,
       coreError,
+      message: error.message,
+      code: error.code,
     });
+
+    // Handle connection errors specifically
+    if (error.code === 'ECONNRESET' || error.code === 'ETIMEDOUT') {
+      return res.status(503).json(createErrorResponse('banking.service_unavailable', req.language, 503, {
+        error: 'The external payment service is currently unavailable. Please try again later.',
+        details: error.message
+      }));
+    }
 
     if (status === 400) {
       let messageKey = 'banking.invalid_payment_request';

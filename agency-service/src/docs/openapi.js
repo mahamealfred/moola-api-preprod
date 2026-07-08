@@ -57,6 +57,146 @@ const openapi = {
         responses: { "200": { description: "Customer details" } }
       }
     },
+    "/api/agency/thirdpartyagency/services/comza/eligibility": {
+      post: {
+        tags: ["Agency"],
+        summary: "Check Comza loan eligibility",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["transactionId", "identifier", "amount"],
+                properties: {
+                  transactionId: { type: "string" },
+                  identifier: { type: "string" },
+                  amount: { type: "number" },
+                  partnerCode: { type: "string" },
+                  serviceType: { type: "string" },
+                  languageId: { type: "integer", default: 1 }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          "200": { description: "Eligibility result" },
+          "400": { description: "Missing required fields" }
+        }
+      }
+    },
+    "/api/agency/thirdpartyagency/services/comza/loan": {
+      post: {
+        tags: ["Agency"],
+        summary: "Process Comza loan",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["requestId", "identifier", "amount", "offerId", "beneficiaryAccountNumber", "beneficiaryIdNumber", "firstName", "lastName"],
+                properties: {
+                  requestId: { type: "string" },
+                  identifier: { type: "string" },
+                  amount: { type: "number" },
+                  offerId: { type: "string" },
+                  beneficiaryAccountNumber: { type: "string" },
+                  beneficiaryIdNumber: { type: "string" },
+                  firstName: { type: "string" },
+                  lastName: { type: "string" },
+                  countryCode: { type: "string", default: "RW" },
+                  channel: { type: "string", default: "MOBILE" },
+                  repaymentMode: { type: "string", default: "MONTHLY" },
+                  currency: { type: "string", default: "RWF" }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          "200": { description: "Loan processed" },
+          "400": { description: "Missing required fields" }
+        }
+      }
+    },
+    "/api/agency/thirdpartyagency/services/comza/loan/status/{requestId}": {
+      get: {
+        tags: ["Agency"],
+        summary: "Check Comza loan status",
+        description: "Fetches the current status of a Comza loan by its request ID. Proxies to Comza /ln/v3/loans/status/{requestId}.",
+        parameters: [
+          {
+            name: "requestId",
+            in: "path",
+            required: true,
+            description: "The unique loan request ID returned when the loan was initiated",
+            schema: { type: "string" }
+          },
+          {
+            name: "partnerCode",
+            in: "query",
+            required: false,
+            description: "Override the default partner code",
+            schema: { type: "string" }
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Loan status retrieved successfully",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    message: { type: "string" },
+                    data: {
+                      type: "object",
+                      description: "Raw Comza loan status payload"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { description: "Missing requestId" },
+          "401": { description: "Authentication failed" },
+          "404": { description: "Loan not found" },
+          "500": { description: "Internal server error" }
+        }
+      }
+    },
+    "/api/agency/thirdpartyagency/services/comza/repayment": {
+      post: {
+        tags: ["Agency"],
+        summary: "Process Comza loan repayment",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["requestId", "identifier", "amount", "narration", "transactionDate"],
+                properties: {
+                  requestId: { type: "string" },
+                  identifier: { type: "string" },
+                  amount: { type: "number" },
+                  narration: { type: "string" },
+                  transactionDate: { type: "string", format: "date-time" },
+                  channel: { type: "string", default: "MOBILE" }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          "200": { description: "Repayment processed" },
+          "400": { description: "Missing required fields" }
+        }
+      }
+    },
     "/api/agency/thirdpartyagency/services/validate/cash-token": {
       post: {
         tags: ["Agency"],

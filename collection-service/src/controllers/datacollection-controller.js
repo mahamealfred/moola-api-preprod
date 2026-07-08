@@ -703,3 +703,258 @@ export const getKoboExportData = async (req, res) => {
     );
   }
 };
+
+/**
+ * Get All AQS Data Collection Records
+ * GET /aqs/data/collected
+ * Retrieves all records from the aqs_data_collection table
+ * Supports optional filtering, pagination, and sorting
+ */
+export const getAllAqsData = async (req, res) => {
+  try {
+    const language = req.language || 'en';
+    
+    // Extract query parameters for filtering, pagination, and sorting
+    const {
+      page = 1,
+      limit = 50,
+      sortBy = 'createdAt',
+      sortOrder = 'DESC',
+      status,
+      formId,
+      customerId,
+      agentId,
+      submissionId,
+      startDate,
+      endDate
+    } = req.query;
+
+    // Calculate offset for pagination
+    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const limitValue = parseInt(limit);
+
+    logger.info('Fetching AQS data collection records', {
+      page,
+      limit,
+      sortBy,
+      sortOrder,
+      status,
+      formId,
+      customerId,
+      agentId,
+      submissionId,
+      startDate,
+      endDate,
+      ip: req.ip,
+      timestamp: new Date().toISOString()
+    });
+
+    // Build WHERE clause dynamically based on filters
+    const whereClauses = [];
+    const replacements = [];
+
+    if (status) {
+      whereClauses.push('status = ?');
+      replacements.push(status);
+    }
+
+    if (formId) {
+      whereClauses.push('formId = ?');
+      replacements.push(formId);
+    }
+
+    if (customerId) {
+      whereClauses.push('customerId = ?');
+      replacements.push(customerId);
+    }
+
+    if (agentId) {
+      whereClauses.push('agentId = ?');
+      replacements.push(agentId);
+    }
+
+    if (submissionId) {
+      whereClauses.push('submissionId = ?');
+      replacements.push(submissionId);
+    }
+
+    if (startDate) {
+      whereClauses.push('submittedAt >= ?');
+      replacements.push(new Date(startDate));
+    }
+
+    if (endDate) {
+      whereClauses.push('submittedAt <= ?');
+      replacements.push(new Date(endDate));
+    }
+
+    const whereClause = whereClauses.length > 0 
+      ? `WHERE ${whereClauses.join(' AND ')}` 
+      : '';
+
+    // Validate sort column to prevent SQL injection
+    const allowedSortColumns = [
+      'id', 'formId', 'customerId', 'agentId', 'status', 
+      'submissionId', 'submittedAt', 'updatedAt', 'createdAt',
+      'formTitle', 'organizationName', 'validationStatus'
+    ];
+    
+    const validSortBy = allowedSortColumns.includes(sortBy) ? sortBy : 'submittedAt';
+    const validSortOrder = sortOrder.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+
+    // Build the main query with pagination
+    const query = `
+      SELECT 
+        id,
+        formId,
+        customerId,
+        agentId,
+        formData,
+        status,
+        thirdPartyStatus,
+        submissionId,
+        externalResponse,
+        formTitle,
+        formDescription,
+        organizationId,
+        organizationName,
+        syncStatus,
+        submitterType,
+        submitterDisplay,
+        submitterApiKeyName,
+        validationStatus,
+        validationErrors,
+        workflowCurrentStep,
+        workflowSteps,
+        isFlagged,
+        apiKeyName,
+        externalId,
+        errorMessage,
+        submittedAt,
+        processedAt,
+        completedAt,
+        createdAt,
+        updatedAt
+      FROM aqs_data_collection
+      ${whereClause}
+      ORDER BY ${validSortBy} ${validSortOrder}
+      LIMIT ? OFFSET ?
+    `;
+
+    // Build count query for pagination metadata
+    const countQuery = `
+      SELECT COUNT(*) as total
+      FROM aqs_data_collection
+      ${whereClause}
+    `;
+
+    // Execute both queries
+    const [records, countResult] = await Promise.all([
+      sequelize.query(query, {
+        replacements: [...replacements, limitValue, offset],
+        type: sequelize.QueryTypes.SELECT
+      }),
+      sequelize.query(countQuery, {
+        replacements: replacements,
+        type: sequelize.QueryTypes.SELECT
+      })
+    ]);
+
+    const totalRecords = countResult[0]?.total || 0;
+    const totalPages = Math.ceil(totalRecords / limitValue);
+
+    // Helper function to safely parse JSON fields
+    const safeJsonParse = (value, fieldName) => {
+      if (!value) return null;
+      
+      // If it's already an object, return it
+      if (typeof value === 'object') return value;
+      
+      // If it's a string, try to parse it
+      if (typeof value === 'string') {
+        // Check if it looks like valid JSON (starts with { or [)
+        const trimmed = value.trim();
+        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+          try {
+            return JSON.parse(value);
+          } catch (e) {
+            logger.warn(`Failed to parse JSON for field ${fieldName}`, {
+              fieldName,
+              valuePreview: value.substring(0, 100),
+              error: e.message
+            });
+            // Return the original string if it's not valid JSON
+            return value;
+          }
+        }
+        // Return as is for non-JSON strings
+        return value;
+      }
+      
+      return value;
+    };
+
+    // Parse JSON fields with error handling
+    const processedRecords = records.map(record => ({
+      ...record,
+      formData: safeJsonParse(record.formData, 'formData'),
+      externalResponse: safeJsonParse(record.externalResponse, 'externalResponse'),
+      validationErrors: safeJsonParse(record.validationErrors, 'validationErrors'),
+      workflowSteps: safeJsonParse(record.workflowSteps, 'workflowSteps'),
+      submitterDisplay: safeJsonParse(record.submitterDisplay, 'submitterDisplay')
+    }));
+
+    logger.info('AQS data collection records retrieved successfully', {
+      recordsCount: records.length,
+      totalRecords,
+      page,
+      totalPages,
+      language
+    });
+
+    return res.status(200).json(createResponse(
+      true,
+      'AQS data collection records retrieved successfully',
+      {
+        data: processedRecords,
+        pagination: {
+          currentPage: parseInt(page),
+          totalPages,
+          totalRecords,
+          recordsPerPage: limitValue,
+          hasNextPage: parseInt(page) < totalPages,
+          hasPreviousPage: parseInt(page) > 1
+        },
+        filters: {
+          status: status || null,
+          formId: formId || null,
+          customerId: customerId || null,
+          agentId: agentId || null,
+          submissionId: submissionId || null,
+          startDate: startDate || null,
+          endDate: endDate || null
+        }
+      },
+      language
+    ));
+
+  } catch (error) {
+    logger.error('Error fetching AQS data collection records', {
+      error: error.message,
+      stack: error.stack,
+      ip: req.ip
+    });
+
+    return res.status(500).json(
+      createErrorResponse(
+        'common.server_error',
+        req.language || 'en',
+        500,
+        {
+          error: error.message,
+          requestId: req.id
+        }
+      )
+    );
+  }
+};

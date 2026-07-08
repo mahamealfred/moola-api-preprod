@@ -1,11 +1,11 @@
 import express from "express";
 import { getCustomerDetails, getEcoBankAccountBalance, validateExpressCashToken, validateIdentity } from "../controllers/account-controller.js";
-import { checkComzaEligibility, processComzaLoan, processComzaRepayment } from "../controllers/comza-controller.js";
+import { checkComzaEligibility, getComzaLoanStatus, processComzaLoan, processComzaRepayment } from "../controllers/comza-controller.js";
 import { executeBillerPayment, executeBillPaymentEcoBank, getAllAgentTransactions, getBillerDetails, getBillerList, getBillers, getBillPaymentFee, getEcobankAirtimeBillers, getTransactionsById, validateBillEcobank, validateBiller } from "../controllers/payment-controller.js";
 import { executeEcoCashIn, executeEcoCashOut, executeEcoCashOutExpressCashToken, openAccount } from "../controllers/banking-controller.js";
 import { loadTariffs } from "../utils/loadTariffs.js";
 import { ddinPindoBulkSmsPaymentForCorporate, ddinPindoSingleSmsPaymentForCorporate } from "../controllers/smsController.js";
-import { selectBrokerTransactions, selectBrokerListAgents,selectBrokerFloatTransactions } from "../controllers/logsController.js";
+import { selectBrokerTransactions, selectBrokerListAgents,selectBrokerFloatTransactions ,selectAQSTransactions} from "../controllers/logsController.js";
 import { advancedTransactionLimiter } from "../middleware/advancedTransactionLimiter.js";
 import { advancedTransactionLimiterforSMS } from "../middleware/advancedTransactionLimiterforSMS.js";
 import logger from "../utils/logger.js";
@@ -21,8 +21,10 @@ router.post("/thirdpartyagency/services/validateidentity", validateIdentity);
 router.post("/thirdpartyagency/services/getcustomerdetails", getCustomerDetails);
 
 router.post("/thirdpartyagency/services/validate/cash-token", validateExpressCashToken);
+//Comza
 router.post("/thirdpartyagency/services/comza/eligibility", checkComzaEligibility);
 router.post("/thirdpartyagency/services/comza/loan", processComzaLoan);
+router.get("/thirdpartyagency/services/comza/loan/status/:requestId", getComzaLoanStatus);
 router.post("/thirdpartyagency/services/comza/repayment", processComzaRepayment);
 //banking
 router.post("/thirdpartyagency/services/account-openning", openAccount);
@@ -52,6 +54,26 @@ router.get("/thirdpartyagency/services/billers/details", getBillerList);
 //get transactions details
 router.get("/thirdpartyagency/services/transaction/details/:id", getTransactionsById);
 router.get("/thirdpartyagency/services/transactions/history", getAllAgentTransactions);
+
+
+router.get("/thirdpartyagency/services/aqs/transactions/history", async (req, res) => {
+  try {
+    const data = await selectAQSTransactions();
+    console.log("Transactions data:", data);
+    if (!data.length) {
+      return res.status(404).json({ success: false, message: "No transactions found." });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "AQS transactions fetched successfully",
+      data
+    });
+  } catch (error) {
+    console.error("Error in transactions API:", error.message);
+    res.status(500).json({ success: false, error: "Internal server error" });
+  }
+});
 
 router.get("/thirdpartyagency/services/transactions/history/:brokerId/broker", async (req, res) => {
   try {

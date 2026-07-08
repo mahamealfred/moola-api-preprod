@@ -170,3 +170,60 @@ logger.info('Fetched agents list', { brokerId, agentCount: rows.length });
     throw error;
   }
 };
+
+
+
+export const selectAQSTransactions = async () => {
+  try {
+    // More specific query to reduce data transfer
+    const query = `
+      select t.date,aa.owner_name,mm.name,t.amount,t.description 
+from transfers t
+INNER JOIN accounts a on a.id = t.from_account_id 
+INNER JOIN accounts aa on aa.id = t.to_account_id 
+INNER JOIN users u ON u.username = a.owner_name
+INNER JOIN users uu ON uu.username = aa.owner_name
+INNER JOIN members m ON m.id = u.id
+INNER JOIN members mm ON mm.id = uu.id
+where t.type_id IN(119,122);
+
+    `;
+
+    const results = await sequelize.query(query, {
+      replacements: { brokerId },
+      type: sequelize.QueryTypes.SELECT,
+    });
+
+    // Simplified result handling
+    const rows = Array.isArray(results) ? 
+      (results.length === 2 && Array.isArray(results[0]) ? results[0] : results) : 
+      (results ? [results] : []);
+
+    if (rows.length === 0) {
+      console.log('No AQS transactions found');
+      logger.error('No AQS transactions found');
+      return [];
+    }
+logger.info('Fetched AQS transactions list', { aqsTransactionCount: rows.length });  
+    // Single-pass processing
+    return rows.map((row) => {
+      const amount = Number(row.amount);
+      return {
+        date: row.date,
+        formattedDate: new Date(row.date).toLocaleDateString("en-GB"),
+        ownerName: row.owner_name,  
+        agentName: row.name,
+        amount: amount,
+        formattedAmount: `${amount.toFixed(2)} Rwf`,
+        description: row.description,
+       
+      };
+    });
+
+  } catch (error) {
+    console.error("Error fetching AQS transactions:", error.message);
+    logger.error("Error fetching AQS transactions", { error: error.message });
+    
+    throw error;
+  }
+};

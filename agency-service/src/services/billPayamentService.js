@@ -216,7 +216,7 @@ export const ecobankBillPayamentService = async (
     return;
   }
 
-  const sourceIp = "192.168.0.237";
+  const sourceIp = "10.8.245.9";
   const amountFormatted = parseFloat(amount).toFixed(2);
   const reqId = generateRequestId();
 
@@ -230,6 +230,7 @@ export const ecobankBillPayamentService = async (
 
   const transactionTokenString =
     sourceIp + reqId + AGENT_CODE + ccy + billerCode + amountFormatted + PIN;
+    console.log("Transaction token string:", transactionTokenString);
   const transactionToken = CryptoJS.SHA512(transactionTokenString).toString();
 
   const header = {
