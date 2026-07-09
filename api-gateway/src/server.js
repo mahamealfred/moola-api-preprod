@@ -195,43 +195,9 @@ app.use(
   })
 );
 
-//collection service proxy
-app.use(
-  "/v1/collection",
-  //validateToken,
-  proxy(process.env.DATACOLLECTION_SERVICE_URL, {
-    ...proxyOptions,
-    proxyReqOptDecorator: (proxyReqOpts, srcReq) => {
-      proxyReqOpts.headers["Content-Type"] = "application/json";
-      // Forward authentication headers to collection-service
-      if (srcReq.headers["x-api-key"]) {
-        proxyReqOpts.headers["x-api-key"] = srcReq.headers["x-api-key"];
-      }
-      if (srcReq.headers["authorization"]) {
-        proxyReqOpts.headers["authorization"] = srcReq.headers["authorization"];
-      }
-      if (srcReq.headers["x-signature"]) {
-        proxyReqOpts.headers["x-signature"] = srcReq.headers["x-signature"];
-      }
-      // Ensure language header is forwarded
-      if (srcReq.language) {
-        proxyReqOpts.headers["x-language"] = srcReq.language;
-      }
-      return proxyReqOpts;
-    },
-    userResDecorator: (proxyRes, proxyResData, userReq, userRes) => {
-      logger.info(
-        `Response received from Data Collection service: ${proxyRes.statusCode}`
-      );
-
-      return proxyResData;
-    },
-  })
-);
-
 // SSE stream — express-http-proxy buffers the full body, which kills SSE.
 // This dedicated handler pipes the response directly, bypassing the buffer.
-app.get("/v1/newmomo/collection/:referenceId/status-stream", (req, res) => {
+app.get("/v1/collection/collection/:referenceId/status-stream", (req, res) => {
   const { referenceId } = req.params;
   const base = process.env.NEWMOMOCOLLECTION_SERVICE_URL;
   const token = req.query.token || (req.headers.authorization || '').replace('Bearer ', '');
@@ -265,13 +231,14 @@ app.get("/v1/newmomo/collection/:referenceId/status-stream", (req, res) => {
   req.on('close', () => proxyReq.destroy());
 });
 
-// newMomo collection service proxy — strips /newmomo prefix before forwarding
+// newMomo collection service proxy — strips /collection prefix before forwarding
 app.use(
-  "/v1/newmomo",
+  "/v1/collection",
   proxy(process.env.NEWMOMOCOLLECTION_SERVICE_URL, {
     proxyReqPathResolver: (req) => {
-      // /v1/newmomo/collection/... → /api/collection/...
-      return req.originalUrl.replace(/^\/v1\/newmomo/, "/api");
+      // /v1/collection/collection/... → /api/collection/...
+      // /v1/collection/notification/callback → /api/notification/callback
+      return req.originalUrl.replace(/^\/v1\/collection/, "/api");
     },
     proxyErrorHandler: (err, res, next) => {
       const detail = formatProxyError(err);

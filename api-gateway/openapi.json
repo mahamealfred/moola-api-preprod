@@ -3,7 +3,7 @@
   "info": {
     "title": "Moola API Gateway",
     "version": "1.0.0",
-    "description": "Single entry point for all Moola backend services. The gateway listens on port **6007** and proxies to downstream microservices.\n\n## Path Rewrite Rule\nAll gateway paths start with `/v1/`. The gateway strips the `/v1` prefix and replaces it with `/api` before forwarding to the target service.\n\n```\nGateway:  /v1/agency/auth/login\n↓ rewrite\nService:  /api/agency/auth/login\n```\n\n## Services\n| Service | Gateway Prefix | Port |\n|---|---|---|\n| Identity Service | `/v1/agency/auth` | 9004 |\n| Account Service | `/v1/agency/accounts` | 9002 |\n| Agency Service | `/v1/agency` | 9001 |\n| Data Collection Service | `/v1/collection` | 4009 |\n| MoMo Collection Service | `/v1/thirdparty/collection` `/v1/thirdparty/service-fee` | 4011 |\n| UrubutoPay Service | `/v1/thirdparty/urubutopay` | 4010 |\n| newMomo Collection Service | `/v1/newmomo` | 4013 |\n\n## Authentication\n- **JWT Bearer** — obtained from `POST /v1/agency/auth/login`. Pass as `Authorization: Bearer <token>`.\n- **API Key** — for UrubutoPay and webhook endpoints. Pass as `X-API-Key: <key>`.\n- **HMAC Signature** — for inbound webhook callbacks. Pass as `X-Signature: <hmac-sha256>`.",
+    "description": "Single entry point for all Moola backend services. The gateway listens on port **6007** and proxies to downstream microservices.\n\n## Path Rewrite Rule\nAll gateway paths start with `/v1/`. The gateway strips the `/v1` prefix and replaces it with `/api` before forwarding to the target service.\n\n```\nGateway:  /v1/agency/auth/login\n↓ rewrite\nService:  /api/agency/auth/login\n```\n\n## Services\n| Service | Gateway Prefix | Port |\n|---|---|---|\n| Identity Service | `/v1/agency/auth` | 9004 |\n| Account Service | `/v1/agency/accounts` | 9002 |\n| Agency Service | `/v1/agency` | 9001 |\n| MoMo Collection Service | `/v1/thirdparty/collection` `/v1/thirdparty/service-fee` | 4011 |\n| UrubutoPay Service | `/v1/thirdparty/urubutopay` | 4010 |\n| newMomo Collection Service | `/v1/collection` | 4013 |\n\n## Authentication\n- **JWT Bearer** — obtained from `POST /v1/agency/auth/login`. Pass as `Authorization: Bearer <token>`.\n- **API Key** — for UrubutoPay and webhook endpoints. Pass as `X-API-Key: <key>`.\n- **HMAC Signature** — for inbound webhook callbacks. Pass as `X-Signature: <hmac-sha256>`.",
     "contact": { "name": "DDIN Support", "email": "support@ddin.rw" }
   },
   "servers": [
@@ -2053,7 +2053,7 @@
       }
     },
 
-    "/v1/newmomo/collection/initiate": {
+    "/v1/collection/collection/initiate": {
       "post": {
         "tags": ["newMomo Collection"],
         "summary": "Initiate MoMo collection with webhook callback support",
@@ -2093,7 +2093,7 @@
       }
     },
 
-    "/v1/newmomo/collection/agent/transactions": {
+    "/v1/collection/collection/agent/transactions": {
       "get": {
         "tags": ["newMomo Collection"],
         "summary": "Get agent's newMomo collection transactions",
@@ -2113,7 +2113,7 @@
       }
     },
 
-    "/v1/newmomo/collection": {
+    "/v1/collection/collection": {
       "get": {
         "tags": ["newMomo Collection"],
         "summary": "Get all newMomo collections (admin)",
@@ -2133,7 +2133,7 @@
       }
     },
 
-    "/v1/newmomo/collection/{referenceId}": {
+    "/v1/collection/collection/{referenceId}": {
       "get": {
         "tags": ["newMomo Collection"],
         "summary": "Get newMomo collection by referenceId",
@@ -2149,7 +2149,7 @@
       }
     },
 
-    "/v1/newmomo/collection/{referenceId}/status": {
+    "/v1/collection/collection/{referenceId}/status": {
       "patch": {
         "tags": ["newMomo Collection"],
         "summary": "Manually update newMomo collection status",
@@ -2179,7 +2179,7 @@
       }
     },
 
-    "/v1/newmomo/collection/{referenceId}/check-status": {
+    "/v1/collection/collection/{referenceId}/check-status": {
       "post": {
         "tags": ["newMomo Collection"],
         "summary": "Force-check newMomo transaction status from Azampay",
@@ -2195,7 +2195,7 @@
       }
     },
 
-    "/v1/newmomo/webhooks/subscriptions": {
+    "/v1/collection/webhooks/subscriptions": {
       "post": {
         "tags": ["newMomo Webhooks"],
         "summary": "Register a webhook subscription (callbackUrl)",
@@ -2258,7 +2258,7 @@
       }
     },
 
-    "/v1/newmomo/webhooks/subscriptions/{clientId}": {
+    "/v1/collection/webhooks/subscriptions/{clientId}": {
       "delete": {
         "tags": ["newMomo Webhooks"],
         "summary": "Deactivate a webhook subscription",
@@ -2273,7 +2273,7 @@
       }
     },
 
-    "/v1/newmomo/webhooks/delivery-logs": {
+    "/v1/collection/webhooks/delivery-logs": {
       "get": {
         "tags": ["newMomo Webhooks"],
         "summary": "View webhook delivery attempt logs",
@@ -2290,7 +2290,7 @@
       }
     },
 
-    "/v1/newmomo/notification/callback": {
+    "/v1/collection/notification/callback": {
       "post": {
         "tags": ["newMomo Collection"],
         "summary": "Inbound callback from Azampay (newMomo service)",
@@ -2324,7 +2324,7 @@
       }
     },
 
-    "/v1/newmomo/service-fee": {
+    "/v1/collection/service-fee": {
       "post": {
         "tags": ["newMomo Service Fee"],
         "summary": "Create a per-agent fee configuration",
@@ -2374,7 +2374,7 @@
       }
     },
 
-    "/v1/newmomo/service-fee/agent/{agentId}": {
+    "/v1/collection/service-fee/agent/{agentId}": {
       "get": {
         "tags": ["newMomo Service Fee"],
         "summary": "Get fee configuration by agent ID",
@@ -2391,7 +2391,7 @@
       }
     },
 
-    "/v1/newmomo/service-fee/{id}": {
+    "/v1/collection/service-fee/{id}": {
       "get": {
         "tags": ["newMomo Service Fee"],
         "summary": "Get service fee by ID",

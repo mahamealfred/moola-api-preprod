@@ -39,7 +39,7 @@ app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 // Routes
 app.use('/api/collection', collectionRouter);
 app.use('/api/webhooks', webhookRouter);
-app.use('/api/notification', notificationRouter);
+app.use('/api/collection/notification', notificationRouter);
 app.use('/api/service-fee', serviceFeeRouter);
 
 app.use(errorHandler);

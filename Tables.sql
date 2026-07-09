@@ -215,6 +215,10 @@ CREATE TABLE `urubutopay_payment_notifications` (
   KEY `idx_urubutopay_notifications_reference` (`internal_transaction_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
+
+-- COLLECTION AND DISBURSEMENT
+
 CREATE TABLE `new_collection_notification` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `reference` VARCHAR(255) NULL COMMENT 'Initiator reference ID (links to new_money_collection.referenceId)',
