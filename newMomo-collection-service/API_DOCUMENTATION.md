@@ -211,7 +211,7 @@ X-Moola-Signature: HMAC-SHA256(body, your_signing_secret) in hex
 
 **Verify authenticity** by computing `HMAC-SHA256(rawBody, signing_secret)` and comparing it (constant-time) to `X-Moola-Signature`. The signing secret is returned when you register a subscription (§5) — store it securely, it is shown only once.
 
-> Note: the inbound endpoint that *we* expose for the payment provider (AzamPay) is `POST /api/notification/callback`. You do not call this — it's documented here only so it's clear it requires no authentication and is not part of your integration surface.
+> Note: the inbound endpoint that *we* expose for the payment provider (AzamPay) is `POST /api/collection/notification/callback`. You do not call this — it's documented here only so it's clear it requires no authentication and is not part of your integration surface.
 
 ### 3.3 Real-time stream (SSE)
 

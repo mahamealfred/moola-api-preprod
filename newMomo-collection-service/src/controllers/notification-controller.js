@@ -6,7 +6,7 @@ import { processResolvedTransaction } from '../jobs/transactionStatusChecker.js'
 import { addLog, STAGE } from '../utils/transactionLog.js';
 
 /**
- * POST /api/notification/callback
+ * POST /api/collection/notification/callback
  * Inbound push callback from AzamPay (payment provider → this service).
  *
  * AzamPay payload fields:
@@ -27,7 +27,7 @@ export const receiveCallback = async (req, res) => {
 };
 
 /**
- * POST /api/notification/new-callback
+ * POST /api/collection/notification/new-callback
  * Inbound push callback from the new collection provider.
  *
  * Payload fields:

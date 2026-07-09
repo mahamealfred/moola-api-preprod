@@ -3,10 +3,10 @@ import { receiveCallback, receiveNewCallback } from '../controllers/notification
 
 const router = express.Router();
 
-// POST /api/notification/callback — inbound callback from AzamPay
+// POST /api/collection/notification/callback — inbound callback from AzamPay
 router.post('/callback', receiveCallback);
 
-// POST /api/notification/new-callback — inbound callback from new collection provider
+// POST /api/collection/notification/new-callback — inbound callback from new collection provider
 router.post('/new-callback', receiveNewCallback);
 
 export default router;
