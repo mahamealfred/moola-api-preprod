@@ -13,7 +13,7 @@ import { checkBalance, nameLookup } from '../services/azampayDisbursementService
 export const initiateDisbursementHandler = async (req, res) => {
   try {
     const agentId = req.user?.agentId || req.user?.id;
-    const { bankAccountId, amount, description, transferTypeId } = req.body;
+    const { bankAccountId, amount, description, transferTypeId, callbackUrl } = req.body;
 
     if (!bankAccountId || !amount) {
       return res.status(400).json({ success: false, message: 'bankAccountId and amount are required' });
@@ -22,8 +22,13 @@ export const initiateDisbursementHandler = async (req, res) => {
     if (isNaN(amountVal) || amountVal < 500) {
       return res.status(400).json({ success: false, message: 'Minimum disbursement amount is 500 RWF' });
     }
+    if (callbackUrl) {
+      try { new URL(callbackUrl); } catch (_) {
+        return res.status(400).json({ success: false, message: 'callbackUrl must be a valid URL' });
+      }
+    }
 
-    const result = await initiateDisbursement({ agentId, bankAccountId, amount: amountVal, description, transferTypeId });
+    const result = await initiateDisbursement({ agentId, bankAccountId, amount: amountVal, description, transferTypeId, callbackUrl });
 
     if (!result.success) {
       return res.status(422).json(result);

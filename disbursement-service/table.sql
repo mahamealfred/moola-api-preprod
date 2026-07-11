@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS `disbursement_transactions` (
   `metadata`            LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin,
   `coreDebitTransactionId` VARCHAR(100) DEFAULT NULL COMMENT 'Cyclos confirmMemberPayment response ID',
   `coreDebitStatus`     VARCHAR(50) DEFAULT NULL,
+  `callbackUrl`         VARCHAR(2048) DEFAULT NULL COMMENT 'Per-transaction client webhook URL, notified in real time on resolution',
   `transactionDate`     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `completionDate`      DATETIME DEFAULT NULL,
   `createdAt`           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -87,6 +88,48 @@ CREATE TABLE IF NOT EXISTS `disbursement_transactions` (
   KEY `idx_dt_pgReferenceId` (`pgReferenceId`),
   KEY `idx_dt_bankAccountId` (`bankAccountId`),
   KEY `idx_dt_createdAt`     (`createdAt`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 4b. Webhook subscriptions — clients register their callback URLs here
+-- ============================================================
+CREATE TABLE IF NOT EXISTS `webhook_subscription` (
+  `id`          INT NOT NULL AUTO_INCREMENT,
+  `clientId`    VARCHAR(100) NOT NULL,
+  `clientName`  VARCHAR(255) DEFAULT NULL,
+  `callbackUrl` VARCHAR(2048) NOT NULL,
+  `secret`      VARCHAR(255) NOT NULL,
+  `events`      SET('disbursement.completed','disbursement.failed') NOT NULL DEFAULT 'disbursement.completed,disbursement.failed',
+  `active`      TINYINT(1) NOT NULL DEFAULT 1,
+  `createdAt`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_webhook_subscription_clientId` (`clientId`),
+  KEY `idx_ws_active` (`active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 4c. Webhook delivery log — tracks every outbound webhook attempt
+-- ============================================================
+CREATE TABLE IF NOT EXISTS `webhook_delivery_log` (
+  `id`              BIGINT NOT NULL AUTO_INCREMENT,
+  `referenceId`     VARCHAR(255) NOT NULL,
+  `callbackUrl`     VARCHAR(2048) NOT NULL,
+  `event`           VARCHAR(50) NOT NULL DEFAULT 'disbursement.status_changed',
+  `payload`         LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin,
+  `httpStatus`      INT DEFAULT NULL,
+  `responseBody`    TEXT DEFAULT NULL,
+  `deliveryStatus`  ENUM('pending','delivered','failed') NOT NULL DEFAULT 'pending',
+  `attemptCount`    INT NOT NULL DEFAULT 0,
+  `maxAttempts`     INT NOT NULL DEFAULT 5,
+  `nextRetryAt`     DATETIME DEFAULT NULL,
+  `lastAttemptAt`   DATETIME DEFAULT NULL,
+  `createdAt`       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt`       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_wdl_referenceId` (`referenceId`),
+  KEY `idx_wdl_deliveryStatus` (`deliveryStatus`),
+  KEY `idx_wdl_nextRetryAt` (`nextRetryAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
@@ -112,7 +155,7 @@ CREATE TABLE IF NOT EXISTS `disbursement_callbacks` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- 5. Disbursement audit log
+-- 6. Disbursement audit log
 -- ============================================================
 CREATE TABLE IF NOT EXISTS `disbursement_audit_logs` (
   `id`             BIGINT NOT NULL AUTO_INCREMENT,
@@ -135,3 +178,9 @@ CREATE TABLE IF NOT EXISTS `disbursement_audit_logs` (
   KEY `idx_dal_stage`         (`stage`),
   KEY `idx_dal_createdAt`     (`createdAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Migration note: if `disbursement_transactions` already exists in your
+-- database (deployed before the callbackUrl/webhook feature), run this once:
+--   ALTER TABLE disbursement_transactions ADD COLUMN callbackUrl VARCHAR(2048) DEFAULT NULL;
+-- ============================================================

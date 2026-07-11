@@ -6,6 +6,7 @@ import { notifySSEClients } from '../utils/sseConnections.js';
 import { nameLookup, checkBalance, disburse, getTransactionStatus } from './azampayDisbursementService.js';
 import { getAccountById, getSettings, addToDailyWithdrawn, resetDailyLimit } from './bankAccountService.js';
 import { debitAgentAccount } from './corePaymentService.js';
+import { sendWebhook, broadcastToSubscribers } from './webhookService.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -20,7 +21,7 @@ const storeDisbursement = async (data) => {
     amount, currency = 'RWF', status = 'PENDING', externalReferenceId,
     pgReferenceId = null, description = null, processingFee = 0, platformFee = 100,
     requestPayload = null, responsePayload = null, metadata = null,
-    coreDebitTransactionId = null, coreDebitStatus = null,
+    coreDebitTransactionId = null, coreDebitStatus = null, callbackUrl = null,
   } = data;
 
   await sequelize.query(
@@ -29,9 +30,9 @@ const storeDisbursement = async (data) => {
         amount, currency, status, externalReferenceId, pgReferenceId,
         description, processingFee, platformFee,
         requestPayload, responsePayload, metadata,
-        coreDebitTransactionId, coreDebitStatus,
+        coreDebitTransactionId, coreDebitStatus, callbackUrl,
         transactionDate, createdAt, updatedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), NOW())
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), NOW())
      ON DUPLICATE KEY UPDATE
        pgReferenceId = COALESCE(VALUES(pgReferenceId), pgReferenceId),
        status = VALUES(status),
@@ -47,7 +48,7 @@ const storeDisbursement = async (data) => {
         requestPayload ? JSON.stringify(requestPayload) : null,
         responsePayload ? JSON.stringify(responsePayload) : null,
         metadata ? JSON.stringify(metadata) : null,
-        coreDebitTransactionId, coreDebitStatus,
+        coreDebitTransactionId, coreDebitStatus, callbackUrl,
       ],
       type: sequelize.QueryTypes.INSERT,
     }
@@ -85,7 +86,7 @@ export const updateDisbursementStatus = async (id, status, { pgReferenceId, fspR
  *  6. Persist record, log every step
  */
 export const initiateDisbursement = async ({
-  agentId, bankAccountId, amount, description, transferTypeId,
+  agentId, bankAccountId, amount, description, transferTypeId, callbackUrl = null,
 }) => {
   const disbId = uuidv4();
   const externalReferenceId = genExternalRef();
@@ -197,7 +198,7 @@ export const initiateDisbursement = async ({
     amount, currency: 'RWF', status: 'PROCESSING',
     externalReferenceId, description, platformFee: 100,
     requestPayload: { destination: { bankName: account.bankName, accountNumber: account.accountNumber, fullName: lookupResult.accountName }, amount, externalReferenceId },
-    coreDebitTransactionId: coreDebitId, coreDebitStatus,
+    coreDebitTransactionId: coreDebitId, coreDebitStatus, callbackUrl,
     metadata: { lookupProvider: lookupResult.provider },
   });
 
@@ -299,6 +300,13 @@ export const getAllDisbursements = async (filters = {}, limit = 100, offset = 0)
 
 /**
  * Process a resolved disbursement (called from callback or status poller).
+ *
+ * Steps:
+ *   1. Guard against double-processing (already COMPLETED/FAILED)
+ *   2. Update transaction row in DB
+ *   3. Notify client via per-transaction callbackUrl (sendWebhook)       — real-time
+ *   4. Notify all registered webhook subscribers (broadcastToSubscribers) — real-time
+ *   5. Push real-time update to open SSE connections (notifySSEClients)
  */
 export const processResolvedDisbursement = async (disb, newStatus, message, callbackPayload) => {
   if (disb.status === 'COMPLETED' || disb.status === 'FAILED') {
@@ -317,6 +325,30 @@ export const processResolvedDisbursement = async (disb, newStatus, message, call
     callbackPayload,
   });
 
+  const [updatedDisb] = await sequelize.query(
+    'SELECT * FROM disbursement_transactions WHERE id = ? LIMIT 1',
+    { replacements: [disb.id], type: sequelize.QueryTypes.SELECT }
+  );
+  const event = mappedStatus === 'COMPLETED' ? 'disbursement.completed' : 'disbursement.failed';
+  const disbPayload = updatedDisb || disb;
+
+  // ── Notify via per-transaction callbackUrl ──────────────────────────────
+  if (disbPayload.callbackUrl) {
+    logger.info('Sending webhook to per-transaction callbackUrl', {
+      referenceId: disb.id,
+      callbackUrl: disbPayload.callbackUrl,
+      event,
+    });
+    await sendWebhook(disbPayload, event).catch(err =>
+      logger.warn('Per-transaction webhook failed', { referenceId: disb.id, error: err.message })
+    );
+  }
+
+  // ── Broadcast to all registered webhook subscribers ─────────────────────
+  await broadcastToSubscribers(disbPayload, event).catch(err =>
+    logger.warn('Subscriber broadcast failed', { referenceId: disb.id, error: err.message })
+  );
+
   notifySSEClients(disb.id, {
     type:       'status',
     referenceId: disb.id,
@@ -325,5 +357,5 @@ export const processResolvedDisbursement = async (disb, newStatus, message, call
     fspReferenceId: callbackPayload?.reference || null,
   });
 
-  logger.info(`Disbursement ${mappedStatus}`, { id: disb.id, externalRef: disb.externalReferenceId });
+  logger.info(`Disbursement ${mappedStatus} and clients notified in real-time`, { id: disb.id, externalRef: disb.externalReferenceId });
 };

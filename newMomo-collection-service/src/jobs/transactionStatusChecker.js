@@ -261,11 +261,14 @@ export const updateTransactionStatus = async (referenceId, status, message, stat
  *
  * Steps inside:
  *   1. Guard against double-processing (race between push callback and cron)
- *   2. Credit agent float account (on success)
- *   3. Update transaction row in DB
- *   4. Notify client via per-transaction callbackUrl  (sendWebhook)
- *   5. Notify all registered webhook subscribers      (broadcastToSubscribers)
- *   6. Push real-time update to open SSE connections  (notifySSEClients)
+ *   2. Update transaction row in DB (status resolved, transactionId not yet known)
+ *   3. Notify client via per-transaction callbackUrl  (sendWebhook)          — real-time
+ *   4. Notify all registered webhook subscribers      (broadcastToSubscribers) — real-time
+ *   5. Push real-time update to open SSE connections  (notifySSEClients)
+ *   6. Credit agent float account in the background (on success) — does NOT
+ *      block client notification; Cyclos can be slow/unresponsive without
+ *      delaying the webhook. Once it completes, the DB row is patched with
+ *      the Cyclos transactionId (no second webhook is sent).
  *
  * @param {string} source - 'push_callback' | 'azampay_api' — for logging only
  */
@@ -288,25 +291,8 @@ export const processResolvedTransaction = async (tx, newStatus, message, statusR
 
   logger.info('Resolving transaction', { referenceId: tx.referenceId, newStatus, source });
 
-  // ── Step 2: credit agent float ──────────────────────────────────────────────
-  let cyclosTransactionId = null;
-  if (newStatus === 'success') {
-    const credit = await creditAgentFloatAccount(tx);
-    if (credit.success) {
-      cyclosTransactionId = credit.transactionId;
-      logger.info('Agent float credited', { referenceId: tx.referenceId, cyclosTransactionId });
-      addLog(tx.referenceId, STAGE.FLOAT_CREDITED,
-        `Agent float account credited — Cyclos txn: ${cyclosTransactionId}`,
-        { cyclosTransactionId, agentId: tx.agentId }
-      );
-    } else {
-      logger.warn('Float credit failed', { referenceId: tx.referenceId, error: credit.error });
-      addLog(tx.referenceId, STAGE.FLOAT_FAILED, `Float credit failed: ${credit.error}`);
-    }
-  }
-
-  // ── Step 3: update DB ───────────────────────────────────────────────────────
-  await updateTransactionStatus(tx.referenceId, newStatus, message, statusResponse, cyclosTransactionId);
+  // ── Step 2: update DB (transactionId unknown until float credit completes) ──
+  await updateTransactionStatus(tx.referenceId, newStatus, message, statusResponse, null);
 
   const [updatedTx] = await sequelize.query(
     'SELECT * FROM new_money_collection WHERE referenceId = ? LIMIT 1',
@@ -316,7 +302,7 @@ export const processResolvedTransaction = async (tx, newStatus, message, statusR
   const event = newStatus === 'success' ? 'collection.success' : 'collection.failed';
   const txPayload = updatedTx || tx;
 
-  // ── Step 4: notify via per-transaction callbackUrl ──────────────────────────
+  // ── Step 3: notify via per-transaction callbackUrl ──────────────────────────
   if (txPayload.callbackUrl) {
     logger.info('Sending webhook to per-transaction callbackUrl', {
       referenceId: tx.referenceId,
@@ -328,38 +314,57 @@ export const processResolvedTransaction = async (tx, newStatus, message, statusR
     );
   }
 
-  // ── Step 5: broadcast to all registered webhook subscribers ─────────────────
+  // ── Step 4: broadcast to all registered webhook subscribers ─────────────────
   logger.info('Broadcasting to registered webhook subscribers', { referenceId: tx.referenceId, event });
   await broadcastToSubscribers(txPayload, event).catch(err =>
     logger.warn('Subscriber broadcast failed', { referenceId: tx.referenceId, error: err.message })
   );
 
-  // ── Step 5b: log resolution ─────────────────────────────────────────────────
+  // ── Step 5: log resolution + push real-time update via SSE ──────────────────
   const resolvedStage = newStatus === 'success' ? STAGE.RESOLVED_SUCCESS : STAGE.RESOLVED_FAILED;
   addLog(tx.referenceId, resolvedStage,
     newStatus === 'success'
       ? `Payment completed successfully (via ${source})`
       : `Payment failed — ${message || 'customer declined or timed out'} (via ${source})`,
-    { source, cyclosTransactionId }
+    { source }
   );
 
-  // ── Step 6: push real-time update via SSE ───────────────────────────────────
   notifySSEClients(tx.referenceId, {
     type:          'status',
     referenceId:   tx.referenceId,
     status:        newStatus,
     message,
-    transactionId: cyclosTransactionId,
+    transactionId: null,
     source,
     updatedAt:     new Date().toISOString(),
   });
 
-  logger.info('Transaction fully resolved and clients notified', {
+  logger.info('Transaction resolved and clients notified in real-time', {
     referenceId: tx.referenceId,
     newStatus,
-    cyclosTransactionId,
     source,
   });
+
+  // ── Step 6: credit agent float in the background (does not block the above) ─
+  if (newStatus === 'success') {
+    creditAgentFloatAccount(tx)
+      .then(async (credit) => {
+        if (credit.success) {
+          logger.info('Agent float credited', { referenceId: tx.referenceId, cyclosTransactionId: credit.transactionId });
+          addLog(tx.referenceId, STAGE.FLOAT_CREDITED,
+            `Agent float account credited — Cyclos txn: ${credit.transactionId}`,
+            { cyclosTransactionId: credit.transactionId, agentId: tx.agentId }
+          );
+          await updateTransactionStatus(tx.referenceId, newStatus, message, statusResponse, credit.transactionId);
+        } else {
+          logger.warn('Float credit failed', { referenceId: tx.referenceId, error: credit.error });
+          addLog(tx.referenceId, STAGE.FLOAT_FAILED, `Float credit failed: ${credit.error}`);
+        }
+      })
+      .catch(err =>
+        logger.error('Unhandled error crediting agent float in background', { referenceId: tx.referenceId, error: err.message })
+      );
+  }
 };
 
 // ─── Fallback job ─────────────────────────────────────────────────────────────

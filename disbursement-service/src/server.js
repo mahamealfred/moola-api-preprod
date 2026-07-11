@@ -9,7 +9,9 @@ import errorHandler from './middleware/errorHandler.js';
 import disbursementRouter from './routes/disbursement-routes.js';
 import bankAccountRouter from './routes/bankAccount-routes.js';
 import notificationRouter from './routes/notification-routes.js';
+import webhookRouter from './routes/webhook-routes.js';
 import { startDisbursementStatusChecker } from './jobs/disbursementStatusChecker.js';
+import { startWebhookRetryJob } from './jobs/webhookRetryJob.js';
 
 const app = express();
 const PORT = process.env.PORT || 4014;
@@ -26,6 +28,7 @@ app.get('/health', (_req, res) => {
 app.use('/api/disbursements',  disbursementRouter);
 app.use('/api/bank-accounts',  bankAccountRouter);
 app.use('/api/disbursements/notification',   notificationRouter);
+app.use('/api/webhooks', webhookRouter);
 
 app.use(errorHandler);
 
@@ -40,6 +43,7 @@ app.listen(PORT, () => {
   logger.info(`disbursement-service running on port ${PORT}`);
   logger.info(`Environment: ${process.env.NODE_ENV}`);
   startDisbursementStatusChecker();
+  startWebhookRetryJob();
 });
 
 process.on('unhandledRejection', (reason) => {
