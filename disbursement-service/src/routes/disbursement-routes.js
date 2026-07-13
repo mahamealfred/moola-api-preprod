@@ -19,7 +19,7 @@ router.post('/initiate', authenticateToken, initiateDisbursementHandler);
 // POST /api/disbursements/name-lookup — resolve recipient before paying
 router.post('/name-lookup', authenticateToken, nameLookupHandler);
 
-// GET  /api/disbursements/balance — check AzamPay disbursement balance
+// GET  /api/disbursements/balance — check provider disbursement balance
 router.get('/balance', authenticateToken, checkAzampayBalanceHandler);
 
 // GET  /api/disbursements/agent — agent's own disbursements

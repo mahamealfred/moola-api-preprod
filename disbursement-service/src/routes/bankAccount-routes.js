@@ -35,7 +35,7 @@ router.patch('/:id', authenticateToken, updateBankAccountHandler);
 // DELETE /api/bank-accounts/:id          — deactivate account
 router.delete('/:id', authenticateToken, deleteBankAccountHandler);
 
-// POST   /api/bank-accounts/:id/verify   — verify via AzamPay NameLookup
+// POST   /api/bank-accounts/:id/verify   — verify via provider NameLookup
 router.post('/:id/verify', authenticateToken, verifyBankAccountHandler);
 
 // POST   /api/bank-accounts/:id/primary  — set as primary

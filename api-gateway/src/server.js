@@ -93,6 +93,37 @@ app.use(
     },
   })
 );
+//setting up proxy for our identity service (authenticated profile actions, e.g. change password)
+app.use(
+  "/v1/agency/profile",
+  validateToken,
+  proxy(process.env.IDENTITY_SERVICE_URL, {
+    ...proxyOptions,
+    proxyReqOptDecorator: (proxyReqOpts, srcReq) => {
+      proxyReqOpts.headers["Content-Type"] = "application/json";
+
+      // Forward the Bearer token if present
+      const bearerToken = srcReq.headers["authorization"];
+      if (bearerToken) {
+        proxyReqOpts.headers["Authorization"] = bearerToken;
+      }
+
+      // Ensure language header is forwarded
+      if (srcReq.language) {
+        proxyReqOpts.headers["x-language"] = srcReq.language;
+      }
+
+      return proxyReqOpts;
+    },
+    userResDecorator: (proxyRes, proxyResData, userReq, userRes) => {
+      logger.info(
+        `Response received from Identity service (profile): ${proxyRes.statusCode}`
+      );
+
+      return proxyResData;
+    },
+  })
+);
 //setting up proxy for our account service
 app.use(
   "/v1/agency/accounts",

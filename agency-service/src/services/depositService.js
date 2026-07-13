@@ -12,7 +12,7 @@ const PIN = process.env.AGENT_PIN;
 const AFFCODE = "ERW";
 const SOURCE_CODE = "DDIN";
 const AGENT_ACCOUNT = process.env.AGENT_ACCOUNT;
-const SOURCE_IP = "10.8.245.9"; // Consistent source IP for EcoCash
+const SOURCE_IP = process.env.SOURCE_IP; // Consistent source IP for EcoCash
 const CHANNEL = "API"; // Consistent channel for EcoCash
 
 // EcoCash Deposit Service
@@ -94,7 +94,7 @@ export const ecoCashDepositService = async (
 
     const config = {
       method: "post",
-      url: "https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/cashin",
+      url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/cashin`,
       headers: { "Content-Type": "application/json" },
       data: payload,
     };

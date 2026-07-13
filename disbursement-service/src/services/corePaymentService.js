@@ -6,7 +6,7 @@ const USERNAME   = process.env.CYCLOS_USERNAME;
 const PASSWORD   = process.env.CYCLOS_PASSWORD;
 
 /**
- * Debit an agent's account in Cyclos after a successful AzamPay disbursement.
+ * Debit an agent's account in Cyclos after a successful provider disbursement.
  *
  * POST /rest/payments/confirmMemberPayment
  * Body: { toMemberId, amount, transferTypeId, currencySymbol, description }

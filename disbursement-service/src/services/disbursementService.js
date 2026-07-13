@@ -80,9 +80,9 @@ export const updateDisbursementStatus = async (id, status, { pgReferenceId, fspR
  * Full disbursement flow:
  *  1. Validate agent settings (min/max, daily limit)
  *  2. NameLookup to confirm recipient
- *  3. CheckBalance — ensure AzamPay balance covers amount + fee
+ *  3. CheckBalance — ensure provider balance covers amount + fee
  *  4. Debit agent account via Cyclos
- *  5. Send payout via AzamPay /disburse
+ *  5. Send payout via provider /disburse
  *  6. Persist record, log every step
  */
 export const initiateDisbursement = async ({
@@ -190,7 +190,7 @@ export const initiateDisbursement = async ({
     return { success: false, message: `Failed to debit your account: ${err.message}` };
   }
 
-  // 6. Persist the transaction in PROCESSING state before calling AzamPay
+  // 6. Persist the transaction in PROCESSING state before calling the provider
   await storeDisbursement({
     id: disbId, agentId, bankAccountId,
     bankName: account.bankName, accountNumber: account.accountNumber,

@@ -125,7 +125,7 @@ export const initiateMoneyCollection = async (collectionData) => {
   let authToken;
   try {
     authToken = await generateAuthToken();
-    addLog(referenceId, STAGE.AUTH_FETCHED, 'AzamPay auth token obtained');
+    addLog(referenceId, STAGE.AUTH_FETCHED, 'Provider auth token obtained');
   } catch (error) {
     logger.error('Failed to generate auth token', { referenceId, error: error.message });
     addLog(referenceId, STAGE.CHECKOUT_FAILED, `Auth token failed: ${error.message}`);
@@ -158,7 +158,7 @@ export const initiateMoneyCollection = async (collectionData) => {
   };
 
   logger.info('Calling Azampay checkout', { referenceId, provider, amount });
-  addLog(referenceId, STAGE.CHECKOUT_SENT, `Sending checkout request to AzamPay (${provider}, ${amount} RWF)`);
+  addLog(referenceId, STAGE.CHECKOUT_SENT, `Sending checkout request to provider (${provider}, ${amount} RWF)`);
 
   let checkoutResponse;
   try {
@@ -180,8 +180,8 @@ export const initiateMoneyCollection = async (collectionData) => {
       (typeof rd === 'string' ? rd : null) ||
       rd?.message || rd?.msg || rd?.error || rd?.description || rd?.detail ||
       error.message;
-    logger.warn('AzamPay checkout rejection detail', { referenceId, httpStatus: error.response?.status, responseData: rd });
-    addLog(referenceId, STAGE.CHECKOUT_FAILED, `AzamPay checkout error: ${errorMessage}`);
+    logger.warn('Provider checkout rejection detail', { referenceId, httpStatus: error.response?.status, responseData: rd });
+    addLog(referenceId, STAGE.CHECKOUT_FAILED, `Provider checkout error: ${errorMessage}`);
 
     // Store failed transaction
     await storeTransaction({
@@ -217,8 +217,8 @@ export const initiateMoneyCollection = async (collectionData) => {
   }
 
   // Process successful response
-  // Log the raw response so we can see AzamPay's exact structure
-  logger.info('AzamPay checkout raw response', {
+  // Log the raw response so we can see the provider's exact structure
+  logger.info('Provider checkout raw response', {
     referenceId,
     httpStatus: checkoutResponse.status,
     data: JSON.stringify(checkoutResponse.data),
@@ -241,11 +241,11 @@ export const initiateMoneyCollection = async (collectionData) => {
 
   if (status === 'pending') {
     addLog(referenceId, STAGE.CHECKOUT_SUCCESS,
-      `AzamPay acknowledged — USSD prompt sent to ${customerName} (${customerAccountNumber})`,
+      `Provider acknowledged — USSD prompt sent to ${customerName} (${customerAccountNumber})`,
       { operationReferenceId }
     );
   } else {
-    addLog(referenceId, STAGE.CHECKOUT_FAILED, `AzamPay checkout rejected: ${message}`);
+    addLog(referenceId, STAGE.CHECKOUT_FAILED, `Provider checkout rejected: ${message}`);
   }
 
   await storeTransaction({
@@ -432,7 +432,7 @@ export const getAllCollections = async (filters = {}, limit = 100, offset = 0) =
 export const getAzampayAuthToken = generateAuthToken;
 
 /**
- * Query AzamPay's status endpoint for a single transaction.
+ * Query the provider's status endpoint for a single transaction.
  * GET /api/v1/transaction/status/{operationReferenceId}?provider={provider}
  *
  * Uses plain axios (not azampayClient) so the retry interceptor never fires
@@ -444,7 +444,7 @@ export const fetchAzampayTransactionStatus = async (operationReferenceId, provid
   const url = `${AZAMPAY_STATUS_URL}/${operationReferenceId}`;
   const providerParam = (provider || '').toLowerCase();
 
-  logger.info('Calling AzamPay status endpoint', { url, operationReferenceId, provider: providerParam });
+  logger.info('Calling provider status endpoint', { url, operationReferenceId, provider: providerParam });
 
   const response = await axios.get(url, {
     params: { provider: providerParam },
@@ -452,7 +452,7 @@ export const fetchAzampayTransactionStatus = async (operationReferenceId, provid
     timeout: 5000,  // fail fast — test server often hangs
   });
 
-  logger.info('AzamPay status response', {
+  logger.info('Provider status response', {
     operationReferenceId,
     status: response.status,
     data: response.data,

@@ -1,9 +1,10 @@
 import axios from "axios";
 import logger from "../utils/logger.js";
 import generateTokens from "../utils/generateToken.js";
-import { validateAgentRegistration, validatelogin, validateRegistration } from "../utils/validation.js";
+import { validateAgentRegistration, validatelogin, validateRegistration, validateChangePassword } from "../utils/validation.js";
 import { agentRegistrationService, clientRegistrationService} from "../services/register-service.js";
 import { loginService } from "../services/login-service.js";
+import { changePasswordService } from "../services/password-service.js";
 import RefreshToken from "../models/RefreshToken.js";
 import jwt from "jsonwebtoken";
 import { createResponse, createErrorResponse } from "@moola/shared";
@@ -278,4 +279,28 @@ const logoutUser = async (req, res) => {
     }
 };
 
-export { resgiterUser, loginUser, refreshTokenUser, logoutUser, findUser,registerAgent }
+//change password
+const changePassword = async (req, res) => {
+    logger.info("Change password endpoint hit...");
+    const language = req.language || 'en';
+    try {
+        const { error } = validateChangePassword(req.body);
+        if (error) {
+            logger.warn("Validation error", error.details[0].message);
+            return res.status(400).json({
+                success: false,
+                message: error.details[0].message,
+            });
+        }
+        const { currentPassword, newPassword } = req.body;
+        const { id: userId, username } = req.user;
+
+        await changePasswordService(req, res, userId, username, currentPassword, newPassword);
+
+    } catch (e) {
+        logger.error("Change password error occured", e);
+        res.status(500).json(createErrorResponse('common.server_error', language, 500));
+    }
+};
+
+export { resgiterUser, loginUser, refreshTokenUser, logoutUser, findUser,registerAgent, changePassword }

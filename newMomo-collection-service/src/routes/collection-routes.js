@@ -17,10 +17,10 @@ const router = express.Router();
 // POST /api/collection/initiate — start a new MoMo collection
 router.post('/initiate', authenticateToken, initiateCollection);
 
-// POST /api/collection/admin/reset-circuit — force-reset AzamPay circuit breaker
+// POST /api/collection/admin/reset-circuit — force-reset provider circuit breaker
 router.post('/admin/reset-circuit', authenticateToken, (_req, res) => {
   resetCircuitBreaker();
-  res.json({ success: true, message: 'AzamPay circuit breaker reset — status polling resumed' });
+  res.json({ success: true, message: 'Provider circuit breaker reset — status polling resumed' });
 });
 
 // GET /api/collection/agent/transactions — all transactions for authenticated agent

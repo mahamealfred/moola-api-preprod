@@ -73,7 +73,7 @@ const checkPendingDisbursements = async () => {
   }
 };
 
-/** Read the most recent AzamPay push-callback row from disbursement_callbacks (PATH 1). */
+/** Read the most recent provider push-callback row from disbursement_callbacks (PATH 1). */
 const getNotificationFromPushCallback = async (externalReferenceId) => {
   const [row] = await sequelize.query(
     `SELECT transactionstatus, message, reference, transactionid
@@ -95,7 +95,7 @@ const mapCallbackStatus = (raw = '') => {
 };
 
 const queryStatus = async (disb) => {
-  // ── PATH 1: AzamPay may have already pushed a callback we haven't resolved yet ──
+  // ── PATH 1: provider may have already pushed a callback we haven't resolved yet ──
   // (e.g. the push callback arrived but the utilityref lookup failed at the time,
   // or the service restarted between callback receipt and resolution.)
   try {
@@ -122,7 +122,7 @@ const queryStatus = async (disb) => {
     logger.warn('Disbursement PATH 1 push-callback lookup failed', { id: disb.id, error: err.message });
   }
 
-  // ── PATH 2: no push callback yet — poll AzamPay's status API directly ──────────
+  // ── PATH 2: no push callback yet — poll the provider's status API directly ──────
   try {
     const result = await getTransactionStatus({ pgReferenceId: disb.pgReferenceId });
     recordSuccess();

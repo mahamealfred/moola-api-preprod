@@ -26,7 +26,7 @@ const mapStatus = (raw = '') => {
   return null;
 };
 
-// ─── Circuit breaker (AzamPay status API) ────────────────────────────────────
+// ─── Circuit breaker (provider status API) ───────────────────────────────────
 // Opens after 3 consecutive failures.
 // Cooldown uses exponential backoff so a consistently-down server
 // gets retried less and less often:
@@ -41,14 +41,14 @@ const circuit = {
   THRESHOLD:     3,
   BASE_MS:       30_000,   // 30s base cooldown
   MAX_MS:        300_000,  // 5 min cap
-  RATE_LIMIT_MS: 60_000,   // 60s when AzamPay returns 429
+  RATE_LIMIT_MS: 60_000,   // 60s when provider returns 429
 };
 
 const circuitIsOpen = () => {
   if (!circuit.openUntil) return false;
   if (Date.now() >= circuit.openUntil) {
     circuit.openUntil = null;
-    logger.info('AzamPay circuit breaker: half-open — allowing probe');
+    logger.info('Provider circuit breaker: half-open — allowing probe');
     return false;
   }
   return true;
@@ -66,7 +66,7 @@ const recordFailure = (overrideCooldownMs = null) => {
       ? Math.max(overrideCooldownMs, backoff)
       : backoff;
     circuit.openUntil = Date.now() + cooldown;
-    logger.warn('AzamPay circuit breaker OPEN', {
+    logger.warn('Provider circuit breaker OPEN', {
       failures:    circuit.failures,
       cooldownSec: cooldown / 1000,
       resumesAt:   new Date(circuit.openUntil).toISOString(),
@@ -74,16 +74,16 @@ const recordFailure = (overrideCooldownMs = null) => {
   }
 };
 
-/** Force-reset the circuit breaker (call from admin endpoint if AzamPay recovers). */
+/** Force-reset the circuit breaker (call from admin endpoint if the provider recovers). */
 export const resetCircuitBreaker = () => {
   circuit.failures  = 0;
   circuit.openUntil = null;
-  logger.info('AzamPay circuit breaker manually reset');
+  logger.info('Provider circuit breaker manually reset');
 };
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
-/** Read the most recent AzamPay push-callback row from collection_notification. */
+/** Read the most recent provider push-callback row from collection_notification. */
 const getNotificationFromPushCallback = async (referenceId) => {
   const [row] = await sequelize.query(
     `SELECT status, message, fspReferenceId, pgReferenceId, amount, operator, additionalProperties
@@ -97,7 +97,7 @@ const getNotificationFromPushCallback = async (referenceId) => {
 };
 
 /**
- * PATH 2 — Poll AzamPay's status API directly.
+ * PATH 2 — Poll the provider's status API directly.
  * Only called when no push callback has arrived yet.
  * Returns { newStatus, message, raw } or null.
  */
@@ -105,7 +105,7 @@ const queryAzampayStatusAPI = async (tx) => {
   if (!tx.operationReferenceId || !tx.provider) return null;
 
   if (circuitIsOpen()) {
-    logger.info('AzamPay status poll skipped — circuit open', {
+    logger.info('Provider status poll skipped — circuit open', {
       referenceId: tx.referenceId,
       resumesAt: new Date(circuit.openUntil).toISOString(),
     });
@@ -113,7 +113,7 @@ const queryAzampayStatusAPI = async (tx) => {
   }
 
   try {
-    logger.info('Querying AzamPay status API (fallback)', {
+    logger.info('Querying provider status API (fallback)', {
       referenceId: tx.referenceId,
       operationReferenceId: tx.operationReferenceId,
       provider: tx.provider,
@@ -122,11 +122,13 @@ const queryAzampayStatusAPI = async (tx) => {
     const data = await fetchAzampayTransactionStatus(tx.operationReferenceId, tx.provider);
     recordSuccess();
 
-    const statusRaw = data?.data?.transactionStatus || data?.data?.status || data?.status || '';
-    const message   = data?.data?.message || data?.message || '';
+    // The provider's real response has transactionStatus/message at the top level;
+    // its own `data.data` field is `null` here, so check top-level first.
+    const statusRaw = data?.transactionStatus || data?.data?.transactionStatus || data?.status || data?.data?.status || '';
+    const message   = data?.message || data?.data?.message || '';
     const newStatus = mapStatus(statusRaw);
 
-    logger.info('AzamPay status API response', {
+    logger.info('Provider status API response', {
       referenceId: tx.referenceId,
       statusRaw,
       newStatus: newStatus || 'still-pending',
@@ -134,12 +136,12 @@ const queryAzampayStatusAPI = async (tx) => {
 
     if (newStatus) {
       addLog(tx.referenceId, STAGE.STATUS_API_CHECKED,
-        `AzamPay status API returned: ${newStatus} — ${message || statusRaw}`,
+        `Provider status API returned: ${newStatus} — ${message || statusRaw}`,
         { statusRaw, newStatus }
       );
     } else {
       addLog(tx.referenceId, STAGE.STATUS_API_PENDING,
-        `AzamPay status API: still pending (${statusRaw || 'no status'})`,
+        `Provider status API: still pending (${statusRaw || 'no status'})`,
         { statusRaw }
       );
     }
@@ -154,18 +156,18 @@ const queryAzampayStatusAPI = async (tx) => {
       circuit.failures = circuit.THRESHOLD;
       recordFailure(cooldown);
       const cooldownSec = cooldown / 1000;
-      logger.warn('AzamPay rate limit (429) — circuit open', { referenceId: tx.referenceId, cooldownSec });
-      addLog(tx.referenceId, STAGE.CIRCUIT_OPEN, `AzamPay rate limited (429) — pausing status checks for ${cooldownSec}s`);
+      logger.warn('Provider rate limit (429) — circuit open', { referenceId: tx.referenceId, cooldownSec });
+      addLog(tx.referenceId, STAGE.CIRCUIT_OPEN, `Provider rate limited (429) — pausing status checks for ${cooldownSec}s`);
     } else {
       recordFailure();
-      logger.warn('AzamPay status API call failed', {
+      logger.warn('Provider status API call failed', {
         referenceId:  tx.referenceId,
         error:        err.message,
         httpStatus,
         responseBody: err.response?.data,
       });
       addLog(tx.referenceId, STAGE.STATUS_API_FAILED,
-        `AzamPay status API error: ${err.message}`,
+        `Provider status API error: ${err.message}`,
         { httpStatus, failures: circuit.failures }
       );
       // Log circuit open separately the moment it trips
@@ -256,8 +258,8 @@ export const updateTransactionStatus = async (referenceId, status, message, stat
 /**
  * Called by BOTH paths once a conclusive status is known.
  *
- *   PATH 1 — AzamPay push callback  → notification-controller → here
- *   PATH 2 — AzamPay status API poll → processPendingTransactions / checkSpecificTransaction → here
+ *   PATH 1 — provider push callback  → notification-controller → here
+ *   PATH 2 — provider status API poll → processPendingTransactions / checkSpecificTransaction → here
  *
  * Steps inside:
  *   1. Guard against double-processing (race between push callback and cron)
@@ -372,8 +374,8 @@ export const processResolvedTransaction = async (tx, newStatus, message, statusR
 /**
  * Runs every 30s. For each pending transaction it tries both resolution paths:
  *
- *   PATH 1 — check collection_notification (AzamPay already pushed a callback)
- *   PATH 2 — if no callback yet, query AzamPay status API directly
+ *   PATH 1 — check collection_notification (provider already pushed a callback)
+ *   PATH 2 — if no callback yet, query provider status API directly
  *
  * Both paths feed into processResolvedTransaction → client webhooks + SSE.
  */
@@ -397,7 +399,7 @@ const processPendingTransactions = async () => {
     for (const tx of pending) {
       try {
 
-        // No operationReferenceId — AzamPay never acknowledged the checkout → retry it
+        // No operationReferenceId — provider never acknowledged the checkout → retry it
         if (!tx.operationReferenceId) {
           logger.info('Retrying checkout — no operationReferenceId', { referenceId: tx.referenceId });
           let parsed = tx.requestPayload;
@@ -416,7 +418,7 @@ const processPendingTransactions = async () => {
           continue;
         }
 
-        // ── PATH 1: AzamPay push callback ─────────────────────────────────────
+        // ── PATH 1: provider push callback ─────────────────────────────────────
         const notification = await getNotificationFromPushCallback(tx.referenceId);
         if (notification) {
           const newStatus = mapStatus(notification.status);
@@ -431,11 +433,11 @@ const processPendingTransactions = async () => {
           continue;
         }
 
-        // ── PATH 2: AzamPay status API fallback ───────────────────────────────
+        // ── PATH 2: provider status API fallback ───────────────────────────────
         const azampayResult = await queryAzampayStatusAPI(tx);
         if (!azampayResult) continue;
 
-        logger.info('PATH 2 — resolving from AzamPay status API', { referenceId: tx.referenceId, newStatus: azampayResult.newStatus });
+        logger.info('PATH 2 — resolving from provider status API', { referenceId: tx.referenceId, newStatus: azampayResult.newStatus });
         await processResolvedTransaction(tx, azampayResult.newStatus, azampayResult.message, azampayResult.raw, 'azampay_api');
         await new Promise((r) => setTimeout(r, 300));
 
@@ -476,7 +478,7 @@ export const startTransactionStatusChecker = () => {
 
 /**
  * Checks a single transaction immediately.
- * Tries PATH 1 (push callback) then PATH 2 (AzamPay API) in order.
+ * Tries PATH 1 (push callback) then PATH 2 (provider API) in order.
  */
 export const checkSpecificTransaction = async (referenceId) => {
   try {
@@ -495,7 +497,7 @@ export const checkSpecificTransaction = async (referenceId) => {
       };
     }
 
-    // ── PATH 1: AzamPay push callback ─────────────────────────────────────────
+    // ── PATH 1: provider push callback ─────────────────────────────────────────
     const notification = await getNotificationFromPushCallback(referenceId);
     if (notification) {
       const newStatus = mapStatus(notification.status);
@@ -506,34 +508,34 @@ export const checkSpecificTransaction = async (referenceId) => {
       }
       return {
         success: true,
-        message: 'Status resolved from AzamPay push callback',
+        message: 'Status resolved from provider push callback',
         data: { referenceId, status: newStatus || 'pending', source: 'push_callback' },
       };
     }
 
-    // ── PATH 2: AzamPay status API fallback ───────────────────────────────────
+    // ── PATH 2: provider status API fallback ───────────────────────────────────
     if (!tx.operationReferenceId) {
       return {
         success: true,
-        message: 'Waiting for AzamPay to acknowledge the transaction',
+        message: 'Waiting for provider to acknowledge the transaction',
         data: { referenceId, status: 'pending', source: 'no_operation_reference' },
       };
     }
 
     const azampayResult = await queryAzampayStatusAPI(tx);
     if (azampayResult) {
-      logger.info('checkSpecificTransaction PATH 2 — AzamPay status API', { referenceId, newStatus: azampayResult.newStatus });
+      logger.info('checkSpecificTransaction PATH 2 — provider status API', { referenceId, newStatus: azampayResult.newStatus });
       await processResolvedTransaction(tx, azampayResult.newStatus, azampayResult.message, azampayResult.raw, 'azampay_api');
       return {
         success: true,
-        message: 'Status resolved from AzamPay status API',
+        message: 'Status resolved from provider status API',
         data: { referenceId, status: azampayResult.newStatus, source: 'azampay_api' },
       };
     }
 
     return {
       success: true,
-      message: 'Waiting for AzamPay push callback or status API response',
+      message: 'Waiting for provider push callback or status API response',
       data: { referenceId, status: 'pending', source: 'awaiting' },
     };
 

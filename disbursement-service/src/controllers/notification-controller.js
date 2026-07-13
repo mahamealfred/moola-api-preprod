@@ -5,13 +5,13 @@ import { getDisbursementByExternalRef, processResolvedDisbursement } from '../se
 
 /**
  * POST /api/notification/callback
- * Inbound settlement notification from AzamPay.
+ * Inbound settlement notification from the payment provider.
  *
- * AzamPay authenticates with: Authorization: Bearer <AZAMPAY_DISB_CALLBACK_SECRET>
+ * The provider authenticates with: Authorization: Bearer <AZAMPAY_DISB_CALLBACK_SECRET>
  * We respond 200 immediately, then process asynchronously.
  *
  * Payload fields:
- *   transactionid      — AzamPay's pgReferenceId
+ *   transactionid      — provider's pgReferenceId
  *   utilityref         — Our externalReferenceId
  *   transactionstatus  — "success" | "failure"
  *   amount, msisdn, operator, reference, message

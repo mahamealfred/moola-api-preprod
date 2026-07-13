@@ -19,7 +19,7 @@ const AGENT_CODE = process.env.AGENT_CODE; //TERMINAL ID
 const PIN = process.env.AGENT_PIN;
 const AFFCODE = 'ERW';
 const SOURCE_CODE = 'DDIN';
-const SOURCE_IP = "10.8.245.9"; // Consistent source IP for EcoCash
+const SOURCE_IP = process.env.SOURCE_IP; // Consistent source IP for EcoCash
 const CHANNEL = "API"; // Changed from "MOBILE" to "API" for consistency
 const AGENT_ACCOUNT = process.env.AGENT_ACCOUNT_CASH_OUT;
 
@@ -227,7 +227,7 @@ export const validateBillEcobank = async (req, res) => {
 
     const config = {
         method: 'post',
-        url: 'https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/validatebillpayment',
+        url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/validatebillpayment`,
         headers: {
             'Content-Type': 'application/json',
         },
@@ -866,7 +866,7 @@ export const getBillerDetails = async (req, res) => {
         requestId: 'A' + Date.now(),
         agentcode: AGENT_CODE,
         requesttype: 'VALIDATE',
-        sourceIp: '10.8.245.9',
+        sourceIp: SOURCE_IP,
         channel: 'API',
     };
 
@@ -888,7 +888,7 @@ export const getBillerDetails = async (req, res) => {
     const config = {
         method: 'post',
         maxBodyLength: Infinity,
-        url: 'https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/getbillerdetails',
+        url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/getbillerdetails`,
         headers: {
             'Content-Type': 'application/json',
         },
@@ -935,7 +935,7 @@ export const getBillers = async (req, res) => {
         requestId: 'A' + Date.now(),
         agentcode: AGENT_CODE,
         requesttype: 'VALIDATE',
-        sourceIp: '10.8.245.9',
+        sourceIp: SOURCE_IP,
         channel: 'API',
     };
 
@@ -954,7 +954,7 @@ export const getBillers = async (req, res) => {
     const config = {
         method: 'post',
         maxBodyLength: Infinity,
-        url: 'https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/agentbillers',
+        url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/agentbillers`,
         headers: {
             'Content-Type': 'application/json',
         },
@@ -1001,7 +1001,7 @@ export const getEcobankAirtimeBillers = async (req, res) => {
         requestId: 'A' + Date.now(),
         agentcode: AGENT_CODE,
         requesttype: 'VALIDATE',
-        sourceIp: '10.8.245.9',
+        sourceIp: SOURCE_IP,
         channel: 'API',
     };
 
@@ -1020,7 +1020,7 @@ export const getEcobankAirtimeBillers = async (req, res) => {
     const config = {
         method: 'post',
         maxBodyLength: Infinity,
-        url: 'https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/getairtimebillers',
+        url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/getairtimebillers`,
         headers: {
             'Content-Type': 'application/json',
         },
@@ -1079,7 +1079,7 @@ export const getBillPaymentFee = async (req, res) => {
         requestId: 'A' + Date.now(),
         agentcode: AGENT_CODE,
         requesttype: 'VALIDATE',
-        sourceIp: '10.8.245.9',
+        sourceIp: SOURCE_IP,
         channel: 'API',
     };
 
@@ -1102,7 +1102,7 @@ export const getBillPaymentFee = async (req, res) => {
     const config = {
         method: 'post',
         maxBodyLength: Infinity,
-        url: 'https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/getbillpaymentfee',
+        url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/getbillpaymentfee`,
         headers: {
             'Content-Type': 'application/json',
         },

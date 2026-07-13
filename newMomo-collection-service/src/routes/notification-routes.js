@@ -1,12 +1,13 @@
 import express from 'express';
-import { receiveCallback, receiveNewCallback } from '../controllers/notification-controller.js';
+import { receiveCallback } from '../controllers/notification-controller.js';
 
 const router = express.Router();
 
-// POST /api/collection/notification/callback — inbound callback from AzamPay
+// POST /api/notification/callback — inbound callback from the payment provider
 router.post('/callback', receiveCallback);
 
-// POST /api/collection/notification/new-callback — inbound callback from new collection provider
-router.post('/new-callback', receiveNewCallback);
+// /new-callback kept as an alias to the same handler — some gateway configs
+// may still route the provider's real callback here. Not a separate implementation.
+router.post('/new-callback', receiveCallback);
 
 export default router;

@@ -23,7 +23,7 @@ export const generateToken = async () => {
     return cachedToken;
   }
 
-  logger.info('Refreshing AzamPay disbursement token');
+  logger.info('Refreshing provider disbursement token');
   try {
     const res = await axios.post(AUTH_URL, {
       appName:      APP_NAME,
@@ -37,7 +37,7 @@ export const generateToken = async () => {
 
     cachedToken = res.data.data.accessToken;
     tokenExpiry = res.data.data.expire;
-    logger.info('AzamPay disbursement token refreshed', { expire: tokenExpiry });
+    logger.info('Provider disbursement token refreshed', { expire: tokenExpiry });
     return cachedToken;
   } catch (err) {
     const rd = err.response?.data;
@@ -62,7 +62,7 @@ const authHeaders = async () => {
  */
 export const nameLookup = async (accountNumber) => {
   const headers = await authHeaders();
-  logger.info('AzamPay NameLookup', { accountNumber });
+  logger.info('Provider NameLookup', { accountNumber });
 
   const res = await disbClient.post('/api/v1/azampay/rw/NameLookup', { accountNumber }, { headers });
   const d = res.data;
@@ -80,12 +80,12 @@ export const nameLookup = async (accountNumber) => {
 };
 
 /**
- * Read your AzamPay disbursement sub-account balance.
+ * Read your provider disbursement sub-account balance.
  * Returns balance as a float.
  */
 export const checkBalance = async () => {
   const headers = await authHeaders();
-  logger.info('AzamPay CheckBalance');
+  logger.info('Provider CheckBalance');
 
   const res = await disbClient.get('/api/v1/azampay/rw/CheckBalance', { headers });
   const d = res.data;
@@ -126,12 +126,12 @@ export const disburse = async ({ bankName, accountNumber, fullName, amount, exte
     remarks: remarks || `Disbursement to ${fullName}`,
   };
 
-  logger.info('AzamPay disburse', { externalReferenceId, bankName, accountNumber, amount });
+  logger.info('Provider disburse', { externalReferenceId, bankName, accountNumber, amount });
 
   const res = await disbClient.post('/api/v1/azampay/rw/disburse', payload, { headers });
   const d = res.data;
 
-  logger.info('AzamPay disburse response', { externalReferenceId, data: d });
+  logger.info('Provider disburse response', { externalReferenceId, data: d });
 
   if (!d?.success) {
     throw new Error(d?.message || 'Payout request failed');
@@ -157,12 +157,12 @@ export const getTransactionStatus = async ({ pgReferenceId, externalReferenceId 
   else if (externalReferenceId) params.externalReferenceId = externalReferenceId;
   else throw new Error('Provide pgReferenceId or externalReferenceId');
 
-  logger.info('AzamPay TransactionStatus', params);
+  logger.info('Provider TransactionStatus', params);
 
   const res = await disbClient.get('/api/v1/azampay/rw/TransactionStatus', { params, headers });
   const d = res.data;
 
-  logger.info('AzamPay TransactionStatus response', { params, data: d });
+  logger.info('Provider TransactionStatus response', { params, data: d });
 
   return {
     status:               (d.status || '').toLowerCase(),

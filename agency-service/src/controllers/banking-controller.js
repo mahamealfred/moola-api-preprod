@@ -16,7 +16,7 @@ const AGENT_CODE = process.env.AGENT_CODE;
 const PIN = process.env.AGENT_PIN;
 const AFFCODE = 'ERW';
 const SOURCE_CODE = 'DDIN';
-const sourceIp = "10.8.245.9";
+const sourceIp = process.env.SOURCE_IP;
 const ccy = "RWF";
 const CHANNEL = "API";
 const REQUEST_TYPE = "ACCOUNT_OPENING";
@@ -87,7 +87,7 @@ export const openAccount = async (req, res) => {
 
   const config = {
     method: 'post',
-    url: 'https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/accountopening',
+    url: `${process.env.ECOBANK_BASE_URL}+'/agencybanking/services/thirdpartyagencybanking/accountopening`,
     headers: {
       'Content-Type': 'application/json',
     },

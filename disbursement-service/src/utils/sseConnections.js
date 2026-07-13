@@ -2,7 +2,7 @@
  * Shared in-memory store of active SSE response objects.
  * Map<referenceId, Set<res>>
  *
- * When a transaction status changes (from AzamPay callback or the
+ * When a transaction status changes (from provider callback or the
  * fallback status checker), call notifySSEClients() to push the update
  * to any browser tabs that are currently polling for that transaction.
  */

@@ -8,6 +8,7 @@ import {RedisStore} from "rate-limit-redis";
 import {RateLimiterRedis} from "rate-limiter-flexible";
 import errorHandler from "./middleware/errorHandler.js";
 import routes from "./routes/identity-service.js";
+import profileRoutes from "./routes/profile-service.js";
 import { i18nManager, sharedConfig, loggerConfig } from "@moola/shared";
 import swaggerUi from "swagger-ui-express";
 import swaggerDocument from "./docs/openapi.js";
@@ -107,9 +108,11 @@ app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
   
 // Apply rate limiter to sensitive routes
 app.use("/api/agency/auth/register", sensitiveEndpointsLimiter);
+app.use("/api/agency/profile/change-password", sensitiveEndpointsLimiter);
 
 // Routes
 app.use("/api/agency/auth", routes);
+app.use("/api/agency/profile", profileRoutes);
 
 // Error handler
 app.use(errorHandler);

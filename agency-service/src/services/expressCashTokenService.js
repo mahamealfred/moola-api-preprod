@@ -11,7 +11,7 @@ const AGENT_CODE = process.env.AGENT_CODE;
 const PIN = process.env.AGENT_PIN;
 const AFFCODE = "ERW";
 const SOURCE_CODE = "DDIN";
-const SOURCE_IP = "10.8.245.9";
+const SOURCE_IP = process.env.SOURCE_IP;
 const CHANNEL = "API";
 const AGENT_ACCOUNT = process.env.AGENT_ACCOUNT_CASH_OUT;
 
@@ -100,7 +100,7 @@ export const expressCashTokenService = async (
 
     const config = {
       method: "post",
-      url: "https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/redeemtoken",
+      url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/redeemtoken`,
       headers: { 
         "Content-Type": "application/json" 
       },

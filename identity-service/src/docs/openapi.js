@@ -109,6 +109,33 @@ const openapi = {
         },
         responses: { "200": { description: "Agent registered" } }
       }
+    },
+    "/api/agency/profile/change-password": {
+      post: {
+        tags: ["Auth"],
+        summary: "Change the authenticated user's password",
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["currentPassword", "newPassword"],
+                properties: {
+                  currentPassword: { type: "string" },
+                  newPassword: { type: "string" }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          "200": { description: "Password changed successfully" },
+          "400": { description: "Validation error or invalid current password" },
+          "401": { description: "Missing or invalid access token" }
+        }
+      }
     }
   }
 };

@@ -187,7 +187,7 @@ export const checkTransactionStatusHandler = async (req, res) => {
 /**
  * GET /api/collection/:referenceId/status-stream
  * Server-Sent Events stream — pushes status updates to the frontend the moment
- * AzamPay's push callback arrives (or when the fallback checker resolves).
+ * the provider's push callback arrives (or when the fallback checker resolves).
  *
  * The client also receives the current status immediately on connect,
  * and a heartbeat every 20s to keep the connection alive through proxies.
@@ -230,7 +230,7 @@ export const statusStreamHandler = async (req, res) => {
 
   let probeRunning = false;
 
-  // Shared probe: checks push callback first, then AzamPay status API.
+  // Shared probe: checks push callback first, then provider status API.
   // If the transaction resolves, processResolvedTransaction fires notifySSEClients
   // which pushes the update to this SSE connection automatically.
   const probe = () => {
@@ -247,7 +247,7 @@ export const statusStreamHandler = async (req, res) => {
   // 4. Re-probe every 30s while still pending — handles:
   //    - circuit breaker recovering after a cooldown period
   //    - push callback arriving late and being picked up from collection_notification
-  //    - AzamPay status API becoming available after a timeout window
+  //    - provider status API becoming available after a timeout window
   const pollInterval = setInterval(probe, 30_000);
 
   // 5. Heartbeat every 20s (keeps connection alive through proxies / load balancers)

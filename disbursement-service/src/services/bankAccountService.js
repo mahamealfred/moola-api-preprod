@@ -114,7 +114,7 @@ export const deactivateBankAccount = async (id, agentId) => {
 };
 
 /**
- * Verify account via AzamPay NameLookup — updates isVerified + verifiedName.
+ * Verify account via provider NameLookup — updates isVerified + verifiedName.
  */
 export const verifyBankAccount = async (id, agentId) => {
   const account = await getAccountById(id, agentId);

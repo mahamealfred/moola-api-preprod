@@ -14,10 +14,14 @@ import {
  */
 export const registerSubscription = async (req, res) => {
   try {
-    const { clientId, clientName, callbackUrl, events } = req.body;
+    // clientId is always the authenticated agent's own id — never trust a
+    // client-supplied clientId here, or one agent could overwrite another
+    // agent's subscription (upsert is keyed on clientId).
+    const clientId = String(req.user.agentId);
+    const { clientName, callbackUrl, events } = req.body;
 
-    if (!clientId || !callbackUrl) {
-      return res.status(400).json({ success: false, message: 'clientId and callbackUrl are required' });
+    if (!callbackUrl) {
+      return res.status(400).json({ success: false, message: 'callbackUrl is required' });
     }
 
     // Validate URL format
@@ -51,12 +55,12 @@ export const registerSubscription = async (req, res) => {
 
 /**
  * GET /api/webhooks/subscriptions
- * List all webhook subscriptions (admin) or for a specific clientId.
+ * List the authenticated agent's own webhook subscriptions.
  */
 export const listSubscriptions = async (req, res) => {
   try {
-    const { clientId } = req.query;
-    const subscriptions = await getWebhookSubscriptions(clientId || null);
+    const clientId = String(req.user.agentId);
+    const subscriptions = await getWebhookSubscriptions(clientId);
     return res.status(200).json({ success: true, count: subscriptions.length, data: subscriptions });
   } catch (error) {
     logger.error('Error listing webhook subscriptions', { error: error.message });
@@ -66,13 +70,16 @@ export const listSubscriptions = async (req, res) => {
 
 /**
  * DELETE /api/webhooks/subscriptions/:clientId
- * Deactivate a webhook subscription.
+ * Deactivate a webhook subscription — only the owning agent may remove it.
  */
 export const removeSubscription = async (req, res) => {
   try {
     const { clientId } = req.params;
     if (!clientId) {
       return res.status(400).json({ success: false, message: 'clientId is required' });
+    }
+    if (clientId !== String(req.user.agentId)) {
+      return res.status(403).json({ success: false, message: 'You do not have permission to remove this webhook subscription' });
     }
     await deleteWebhookSubscription(clientId);
     return res.status(200).json({ success: true, message: 'Webhook subscription deactivated' });

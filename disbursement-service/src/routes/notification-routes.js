@@ -5,7 +5,7 @@ const router = express.Router();
 
 /**
  * POST /api/notification/callback
- * AzamPay settlement callbacks — authenticated via Bearer secret from the merchant portal.
+ * Provider settlement callbacks — authenticated via Bearer secret from the merchant portal.
  */
 router.post('/callback', (req, res, next) => {
   const expected = `Bearer ${process.env.AZAMPAY_DISB_CALLBACK_SECRET}`;

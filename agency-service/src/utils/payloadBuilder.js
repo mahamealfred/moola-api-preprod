@@ -324,7 +324,12 @@ export const buildBulkSmsBillerPayload = ({
   transferTypeId: "51",
   currencySymbol: ccy,
   description: description
+
 });
+
+
+
+
 //Agency Banking Ecobank
 export const agencyBankingDepositPayLoad = ({
   amount,
@@ -370,72 +375,81 @@ export const buildRRAEcobankBillerPayload = ({
   clientPhone,
   netAmount
 }) => ({
-  toMemberId: "34",
+  toMemberId: "884",
   amount: amount,
-  transferTypeId: "85",
+  transferTypeId: "111",
   currencySymbol: "Rwf",
   description: "RRA Tax Payment",
   customValues: [
     {
       internalName: "tax_identification_number",
-      fieldId: "82",
-      value: "11986801789765"
+      fieldId: "46",
+      value: customerId
     },
     {
       internalName: "validation_id",
-      fieldId: "83",
-      value: "12345"
+      fieldId: "47",
+      value: customerId
     },
     {
       internalName: "tax_document_id",
-      fieldId: "84",
+      fieldId: "48",
       value: customerId
     },
     {
       internalName: "tax_center",
-      fieldId: "85",
-      value: "Kigali"
+      fieldId: "49",
+      value: ""
     },
     {
       internalName: "declaration_date",
-      fieldId: "86",
+      fieldId: "50",
       value: "2024-02-09"
     },
     {
       internalName: "full_payment_status",
-      fieldId: "87",
+      fieldId: "51",
       value: "Successful"
     },
     {
       internalName: "tax_type",
-      fieldId: "88",
-      value: "Cleaning Fee"
+      fieldId: "52",
+      value: ""
     },
     {
       internalName: "taxpayer",
-      fieldId: "89",
-      value: "Remy KWIZERA"
+      fieldId: "53",
+      value: ""
     },
     {
       internalName: "createdat",
-      fieldId: "90",
+      fieldId: "54",
       value: "2024-02-09"
     },
     {
       internalName: "updatedat",
-      fieldId: "91",
+      fieldId: "55",
       value: "2024-02-09"
     },
     {
       internalName: "receiptNo",
-      fieldId: "92",
-      value: "DDIN123456789"
+      fieldId: "56",
+      value: requestId
     },
     {
       internalName: "clientphone",
-      fieldId: "121",
+      fieldId: "90",
       value: "0785644568"
-    }
+    },{
+    internalName : "trans_id",
+    fieldId: "85",
+    value : requestId
+        },
+             {
+    internalName : "net_amount",
+    fieldId: "87",
+    value: netAmount
+             }
   ]
 });
 
@@ -479,26 +493,27 @@ export const buildEcobankWasacPayload = ({
   customerId,
   clientPhone
 }) => ({
-  toMemberId: "142",
+  toMemberId: "884",
   amount: amount,
-  transferTypeId: "129",
+  transferTypeId: "113",
   currencySymbol: "Rwf",
   description: "Agency Banking Water Payment",
   customValues: [
+    
     {
       internalName: "meterNumber",
-      fieldId: "117",
+      fieldId: "86",
       value: customerId
     },
 
     {
       internalName: "trans_id",
-      fieldId: "118",
+      fieldId: "85",
       value: requestId
     },
     {
       internalName: "net_amount",
-      fieldId: "119",
+      fieldId: "87",
       value: amount
     }
   ]
@@ -512,20 +527,25 @@ export const buildEcobankStartimePayload = ({
   customerId,
   clientPhone
 }) => ({
-  toMemberId: "142",
+  toMemberId: "884",
   amount: amount,
-  transferTypeId: "127",
+  transferTypeId: "112",
   currencySymbol: "Rwf",
   description: "Agency Banking Startimes Subcription",
   customValues: [
     {
+    internalName: "subscription_id",
+    fieldId : "97",
+    value: customerId
+    },
+    {
       internalName: "trans_id",
-      fieldId: "118",
+      fieldId: "85",
       value: requestId
     },
     {
       internalName: "net_amount",
-      fieldId: "119",
+      fieldId: "87",
       value: amount
     }
   ]
@@ -539,20 +559,25 @@ export const buildEcobankCanalPlusPayload = ({
   customerId,
   clientPhone
 }) => ({
-  toMemberId: "142",
+  toMemberId: "884",
   amount: amount,
-  transferTypeId: "127",
+  transferTypeId: "112",
   currencySymbol: "Rwf",
   description: "Agency Banking Canal Plus Subscription",
   customValues: [
+     {
+    internalName: "subscription_id",
+    fieldId : "97",
+    value: customerId
+    },
     {
       internalName: "trans_id",
-      fieldId: "118",
+      fieldId: "85",
       value: requestId
     },
     {
       internalName: "net_amount",
-      fieldId: "119",
+      fieldId: "87",
       value: amount
     }
   ]
@@ -567,26 +592,26 @@ export const buildEcobankIremboPayPayload = ({
   customerId,
   clientPhone
 }) => ({
-  toMemberId: "142",
+  toMemberId: "884",
   amount: amount,
-  transferTypeId: "130",
+  transferTypeId: "109",
   currencySymbol: "Rwf",
   description: "Agency Banking IREMBO Payment",
   customValues: [
     {
       internalName: "bill_id",
-      fieldId: "117",
+      fieldId: "96",
       value: customerId
     },
 
     {
       internalName: "trans_id",
-      fieldId: "118",
+      fieldId: "85",
       value: requestId
     },
     {
       internalName: "net_amount",
-      fieldId: "119",
+      fieldId: "87",
       value: amount
     }
   ]
@@ -600,40 +625,40 @@ export const buildEcobankRNITPayPayload = ({
   customerId,
   clientPhone
 }) => ({
-  toMemberId: "142",
+  toMemberId: "884",
   amount: amount,
-  transferTypeId: "127",
+  transferTypeId: "110",
   currencySymbol: "Rwf",
   description: "Agency Banking RNIT Payment",
   customValues: [
     {
       internalName: "client_firstname",
-      fieldId: "104",
-      value: "Kwizera"
+      fieldId: "69",
+      value: ""
     },
     {
       internalName: "client_lastname",
-      fieldId: "105",
-      value: "Remy"
+      fieldId: "70",
+      value: ""
     },
     {
       internalName: "phone_number",
-      fieldId: "107",
-      value: "0785253102"
+      fieldId: "72",
+      value: clientPhone
     },
     {
       internalName: "national_id_number",
-      fieldId: "108",
+      fieldId: "73",
       value: customerId
     },
     {
       internalName: "trans_id",
-      fieldId: "118",
+      fieldId: "85",
       value: requestId
     },
     {
       internalName: "net_amount",
-      fieldId: "119",
+      fieldId: "79",
       value: amount
     }
   ]
