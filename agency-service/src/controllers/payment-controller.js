@@ -12,6 +12,7 @@ import { createResponse, createErrorResponse } from '@moola/shared';
 import { buildAirtimePayload, buildEcobankCanalPlusPayload, buildEcobankElecticityPayload, buildEcobankIremboPayPayload, buildEcobankRNITPayPayload, buildEcobankStartimePayload, buildEcobankWasacPayload, buildElecticityPayload, buildGenericBillerPayload, buildRRABillerPayload, buildRRAEcobankBillerPayload, buildStartimePayload } from '../utils/payloadBuilder.js';
 import { ecobankBillPayamentService, fdiBillPayamentService } from '../services/billPayamentService.js';
 import https from "https";
+import { decrypt, encrypt } from '../utils/encryptAndDecryptGenerator.js';
 dotenv.config();
 
 
@@ -22,6 +23,7 @@ const SOURCE_CODE = 'DDIN';
 const SOURCE_IP = process.env.SOURCE_IP; // Consistent source IP for EcoCash
 const CHANNEL = "API"; // Changed from "MOBILE" to "API" for consistency
 const AGENT_ACCOUNT = process.env.AGENT_ACCOUNT_CASH_OUT;
+const key=process.env.AGENT_PIN
 
 const agent = new https.Agent({
     rejectUnauthorized: false,  // WARNING: disables SSL verification
@@ -181,18 +183,18 @@ export const validateBillEcobank = async (req, res) => {
     //     header.sourceCode +
     //     header.sourceIp;
 
-        
+
     // const requestToken = crypto.createHash('sha512').update(tokenString).digest('hex');
     // header.requestToken = requestToken;
 
 
 
-      const requestId = generateRequestId();
-      const sourceIp = req.ip || req.connection.remoteAddress; // Make sure to get sourceIp
-      const requestToken = generateRequestToken(AFFCODE, requestId, AGENT_CODE, SOURCE_CODE, SOURCE_IP);
+    const requestId = generateRequestId();
+    const sourceIp = req.ip || req.connection.remoteAddress; // Make sure to get sourceIp
+    const requestToken = generateRequestToken(AFFCODE, requestId, AGENT_CODE, SOURCE_CODE, SOURCE_IP);
     console.log("Generated request token:", requestToken);
-      // Then create the header object
-      const header = {
+    // Then create the header object
+    const header = {
         sourceCode: SOURCE_CODE,
         affcode: AFFCODE,
         requestId: requestId, // Use the already declared variable
@@ -201,8 +203,8 @@ export const validateBillEcobank = async (req, res) => {
         requesttype: 'VALIDATE',
         sourceIp: SOURCE_IP, // Make sure sourceIp is defined
         channel: CHANNEL,
-      };
-    
+    };
+
 
     const payload = {
         formData: [
@@ -224,43 +226,50 @@ export const validateBillEcobank = async (req, res) => {
         amount: amount, // Make dynamic if needed
         header,
     };
-
+    const encrypted = await encrypt(JSON.stringify(payload), key)
+    console.log("Response:", encrypted)
     const config = {
         method: 'post',
-        url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/validatebillpayment`,
+        url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/secure/validatebillpayment`,
         headers: {
             'Content-Type': 'application/json',
         },
-        data: payload,
-        httpsAgent: agent
+        data:
+        {
+            agentcode: `${process.env.AGENT_CODE}`,
+            payload: encrypted
+
+        },
+        // httpsAgent: agent
     };
 
-    console.log("Validation request payload:", payload);
+    console.log("Validation request payload:", config);
 
     try {
         const response = await axios.request(config);
         const responseData = response.data;
+        const decrypted=await decrypt(responseData,key)
+       const ecoResponse=JSON.parse(decrypted)
+        logger.info('Bill payment validation response', ecoResponse);
 
-        logger.info('Bill payment validation response', { responseData });
-
-        if (responseData?.header?.responsecode === '000') {
-            console.log("Validation successful response:", responseData);
-              return res.status(200).json(createResponse(true, 'billing.details_validated_successfully', {
+        if (ecoResponse?.header?.responsecode === '000') {
+            console.log("Validation successful response:", ecoResponse);
+            return res.status(200).json(createResponse(true, 'billing.details_validated_successfully', {
                 productId: billerCode,
                 productName: productCode,
                 customerId: customerId,
-                customerName: responseData.beneficiaryname,
-                maxAmount: responseData.amount,
-                fee: responseData.fee,
-                requestId: responseData.header.requestId,
+                customerName: ecoResponse.beneficiaryname,
+                maxAmount:ecoResponse.amount,
+                fee: ecoResponse.fee,
+                requestId: ecoResponse.header.requestId,
             }, req.language));
-           // return res.status(200).json(createResponse(true, 'billing.payment_validated_successfully', responseData, req.language));
+            // return res.status(200).json(createResponse(true, 'billing.payment_validated_successfully', responseData, req.language));
         } else {
-            console.log("Validation failed response:", responseData);   
+            console.log("Validation failed response:", ecoResponse);
             return res.status(400).json({
                 success: false,
-                message: responseData?.header?.responsemessage,
-                code: responseData?.header?.responsecode,
+                message: ecoResponse?.header?.responsemessage,
+                code: ecoResponse?.header?.responsecode,
             });
         }
     } catch (error) {
@@ -268,12 +277,20 @@ export const validateBillEcobank = async (req, res) => {
         logger.error('Bill payment validation failed', {
             error: error?.response?.data || error.message,
         });
-        console.log("Validation error response:", error?.response?.data || error.message);
+        console.log("Validation error response:", error?.response?.data);
+
         if (error.response?.header?.responsecode) {
             console.log("Error details:", error?.response?.data);
             return res.status(400).json(createErrorResponse('billing.payment_validation_failed', req.language, 400, {
                 code: error.response?.header?.responsecode,
                 apiMessage: error.response?.header?.responsemessage
+            }));
+        }
+        if (error.response) {
+
+            return res.status(400).json(createErrorResponse('billing.payment_validation_failed', req.language, 400, {
+                code: error.response,
+                apiMessage: error.response.data
             }));
         }
         return res.status(500).json({
@@ -951,33 +968,42 @@ export const getBillers = async (req, res) => {
 
     const payload = { header };
 
+      const encrypted = await encrypt(JSON.stringify(payload),key)
+      console.log("Encrepted data:",encrypted)
+
     const config = {
         method: 'post',
         maxBodyLength: Infinity,
-        url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/agentbillers`,
+        url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/secure/agentbillers`,
         headers: {
             'Content-Type': 'application/json',
         },
-        data: payload,
+        data: {
+      agentcode: `${process.env.AGENT_CODE}`,
+      payload: encrypted
+    }
     };
 
     try {
         const response = await axios.request(config);
         const responseData = response.data;
+        const decrypted=await decrypt(responseData,key)
+        logger.info("Received response", decrypted);
+        const ecoResponse=JSON.parse(decrypted)
 
-        logger.info('Fetched agent billers', { responseData });
+        logger.info('Fetched agent billers', ecoResponse);
 
-        if (responseData?.header?.responsecode === '000') {
+        if (ecoResponse?.header?.responsecode === '000') {
             return res.status(200).json({
                 success: true,
                 message: 'Billers fetched successfully',
-                data: responseData,
+                data: ecoResponse,
             });
         } else {
             return res.status(400).json({
                 success: false,
-                message: responseData?.header?.responsemessage,
-                code: responseData?.header?.responsecode,
+                message: ecoResponse?.header?.responsemessage,
+                code: ecoResponse?.header?.responsecode,
             });
         }
     } catch (error) {

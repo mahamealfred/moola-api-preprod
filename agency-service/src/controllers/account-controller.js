@@ -4,6 +4,7 @@ import { generateRequestId, generateRequestToken } from "../utils/helper.js";
 import dotenv from "dotenv";
 import CryptoJS from "crypto-js";
 import { createResponse, createErrorResponse } from '@moola/shared';
+import { encrypt, decrypt } from '../utils/encryptAndDecryptGenerator.js';
 
 dotenv.config();
 
@@ -11,40 +12,42 @@ const AGENT_CODE = process.env.AGENT_CODE;
 const PIN = process.env.AGENT_PIN;
 const AFFCODE = "ERW";
 const SOURCE_CODE = "DDIN";
-const SOURCE_IP = "10.8.245.9"; // Consistent source IP for EcoCash
+const SOURCE_IP = process.env.SOURCE_IP; // Consistent source IP for EcoCash
 const CHANNEL = "API"; // Changed from "MOBILE" to "API" for consistency
 const AGENT_ACCOUNT = process.env.AGENT_ACCOUNT_CASH_OUT;
-  const reqId = generateRequestId(); // or use uuid
+//const key = deriveKey(process.env.AGENT_PIN)
+const key=process.env.AGENT_PIN
+const reqId = generateRequestId(); // or use uuid
 
 export const getEcoBankAccountBalance = async (req, res) => {
 
   logger.info(`Get Account Balance endpoint `);
 
-      const amountFormatted = parseFloat(amount).toFixed(2);
-      const requestToken = generateRequestToken(
-        AFFCODE,
-        reqId,
-        AGENT_CODE,
-        SOURCE_CODE,
-        SOURCE_IP
-      );
-  
-      // Generate transaction token: SHA512(IP + Request ID + Agent Code + ccy + senderaccount + amount + PIN)
-    
-      const transactionTokenString =
-        SOURCE_IP + reqId + AGENT_CODE + ccy + "6775009514" + amountFormatted + PIN;
-      const transactionToken = CryptoJS.SHA512(transactionTokenString).toString();
+  const amountFormatted = parseFloat(amount).toFixed(2);
+  const requestToken = generateRequestToken(
+    AFFCODE,
+    reqId,
+    AGENT_CODE,
+    SOURCE_CODE,
+    SOURCE_IP
+  );
+
+  // Generate transaction token: SHA512(IP + Request ID + Agent Code + ccy + senderaccount + amount + PIN)
+
+  const transactionTokenString =
+    SOURCE_IP + reqId + AGENT_CODE + ccy + "6775009514" + amountFormatted + PIN;
+  const transactionToken = CryptoJS.SHA512(transactionTokenString).toString();
 
   const data = {
     header: {
-      affcode:AFFCODE,
+      affcode: AFFCODE,
       requestId,
       requestToken,
-      sourceCode:SOURCE_CODE,
-      sourceIp:SOURCE_IP,
+      sourceCode: SOURCE_CODE,
+      sourceIp: SOURCE_IP,
       channel: CHANNEL,
       requesttype: "VALIDATE",
-      agentcode:AGENT_CODE
+      agentcode: AGENT_CODE
     },
     transactiontoken: transactionToken
   };
@@ -52,7 +55,7 @@ export const getEcoBankAccountBalance = async (req, res) => {
   const config = {
     method: 'post',
     maxBodyLength: Infinity,
-    url: 'https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/getbalance',
+    url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/secure/getbalance`,
     headers: {
       'Content-Type': 'application/json'
     },
@@ -89,7 +92,7 @@ export const validateIdentity = async (req, res) => {
     return res.status(400).json(createErrorResponse('validation.missing_id_number', req.language, 400));
   }
   const requestId = generateRequestId();
-  const requestToken = generateRequestToken(AFFCODE,requestId,AGENT_CODE,SOURCE_CODE,sourceIp);
+  const requestToken = generateRequestToken(AFFCODE, requestId, AGENT_CODE, SOURCE_CODE, sourceIp);
   const payload = {
     header: {
       sourceCode: SOURCE_CODE,
@@ -98,7 +101,7 @@ export const validateIdentity = async (req, res) => {
       agentcode: AGENT_CODE,
       requestToken,
       requesttype: 'ACCOUNT_OPENING',
-      sourceIp:SOURCE_IP,
+      sourceIp: SOURCE_IP,
       channel: CHANNEL,
     },
     idNumber,
@@ -108,7 +111,7 @@ export const validateIdentity = async (req, res) => {
   const config = {
     method: 'post',
     maxBodyLength: Infinity,
-    url: 'https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/validateidentity',
+    url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/secure/validateidentity`,
     headers: {
       'Content-Type': 'application/json',
     },
@@ -143,23 +146,19 @@ export const validateIdentity = async (req, res) => {
 
 export const getCustomerDetails = async (req, res) => {
   const { accountno } = req.body;
-
   logger.info("Initiating customer detail validation", { accountno });
 
-  // Generate these variables first
   const requestId = generateRequestId();
-  const sourceIp = req.ip || req.connection.remoteAddress; // Make sure to get sourceIp
   const requestToken = generateRequestToken(AFFCODE, requestId, AGENT_CODE, SOURCE_CODE, SOURCE_IP);
-console.log("Generated request token:", requestToken);
-  // Then create the header object
+ 
   const header = {
     sourceCode: SOURCE_CODE,
     affcode: AFFCODE,
-    requestId: requestId, // Use the already declared variable
+    requestId: requestId, 
     agentcode: AGENT_CODE,
-    requestToken: requestToken, // Use the already declared variable
+    requestToken: requestToken, 
     requesttype: 'VALIDATE',
-    sourceIp: SOURCE_IP, // Make sure sourceIp is defined
+    sourceIp: SOURCE_IP, 
     channel: CHANNEL,
   };
 
@@ -167,42 +166,56 @@ console.log("Generated request token:", requestToken);
     accountno,
     header
   };
+  
+  const encrypted = await encrypt(JSON.stringify(payload),key)
+  console.log("Encrepted data:",encrypted)
 
+  
   const config = {
     method: 'post',
-    url: 'https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/getcustomerdetails',
+    url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/secure/getcustomerdetails`,
     maxBodyLength: Infinity,
     headers: {
       'Content-Type': 'application/json',
     },
-    data: payload
+    data: 
+    {
+      agentcode: `${process.env.AGENT_CODE}`,
+      payload: encrypted
+    }
   };
-
+  console.log("Request payload:", config)
   try {
     logger.info("Sending request to Ecobank API", { requestId: header.requestId });
 
     const response = await axios.request(config);
     const responseData = response.data;
 
-    logger.info("Received response", responseData);
+   
+    const decrypted=await decrypt(responseData,key)
+     logger.info("Received response", decrypted);
+    const ecoResponse=JSON.parse(decrypted)
+  
+    
 
-    if (responseData?.header?.responsecode === "000") {
+    if (ecoResponse?.header?.responsecode == "000") {
       return res.status(200).json(createResponse(true, 'banking.customer_details_retrieved',
-       {
-        customerName: responseData?.customername,
-        customerAccount: accountno,
-        requestId: header.requestId
-       }, req.language));
+        {
+          customerName:ecoResponse?.customername,
+          customerAccount: accountno,
+          requestId: header.requestId
+        }, req.language));
     } else {
-      logger.error("Validation failed", responseData?.header);
+      logger.error("Validation failed",ecoResponse?.header);
       return res.status(400).json({
         success: false,
-        message: responseData?.header?.responsemessage || 'Validation failed',
+        message: ecoResponse?.header?.responsemessage || 'Validation failed',
         statusCode: 400,
         data: null
       });
     }
   } catch (error) {
+    console.log("Error response:", error)
     logger.error("Request failed", error?.response?.data || error.message);
     return res.status(500).json(createErrorResponse('common.server_error', req.language, 500));
   }
@@ -211,7 +224,7 @@ export const validateExpressCashToken = async (req, res) => {
   const { cashToken, amount } = req.body;
 
   // Input validation
-  if (!cashToken ) {
+  if (!cashToken) {
     return res.status(400).json(createErrorResponse('validation.missing_cash_token_amount', req.language, 400));
   }
 
@@ -232,8 +245,8 @@ export const validateExpressCashToken = async (req, res) => {
     const ccy = "RWF";
     const transactionTokenString =
       SOURCE_IP + reqId + AGENT_CODE + ccy + "6775009514" + amountFormatted + PIN;
-      
-      console.log("Transaction token string:", transactionTokenString);
+
+    console.log("Transaction token string:", transactionTokenString);
     const transactionToken = CryptoJS.SHA512(transactionTokenString).toString();
 
     const header = {
@@ -273,7 +286,7 @@ export const validateExpressCashToken = async (req, res) => {
     if (responseData?.header?.responsecode === "000") {
       return res.status(200).json(createResponse(true, 'banking.customer_details_retrieved', {
         senderName: responseData?.sendername,
-        ccy:responseData?.ccy,
+        ccy: responseData?.ccy,
         charge: responseData?.charge,
         requestId: responseData?.header?.requestId,
         tokenstatus: responseData?.tokenstatus
