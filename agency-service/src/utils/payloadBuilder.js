@@ -252,9 +252,9 @@ export const buildEcoCashInPayload = ({
   ccy,
   description
 }) => ({
-  toMemberId: "142",
+  toMemberId: "884",
   amount: amount,
-  transferTypeId: "121",
+  transferTypeId: "106",
   currencySymbol: ccy,
   description: description
 });
@@ -271,7 +271,7 @@ export const buildEcoCashOutPayload = ({
 }) => ({
   toMemberId: subagentcode,
   amount: amount,
-  transferTypeId: "122",
+  transferTypeId: "105",
   currencySymbol: ccy,
   description: "Agency Banking Client Account Withdrawal"
 });
@@ -331,40 +331,40 @@ export const buildBulkSmsBillerPayload = ({
 
 
 //Agency Banking Ecobank
-export const agencyBankingDepositPayLoad = ({
-  amount,
-  requestId,
-  ccy,
-  customerId,
-  clientPhone,
-  billerCode,
-  description
-}) => (
-  {
-    toMemberId: "142",
-    amount: amount,
-    transferTypeId: "121",
-    currencySymbol: ccy,
-    description: description
-  }
-)
-export const agencyBankingWithdrawPayLoad = ({
-  amount,
-  requestId,
-  ccy,
-  customerId,
-  clientPhone,
-  billerCode,
-  description
-}) => (
-  {
-    toMemberId: "142",
-    amount: amount,
-    transferTypeId: "121",
-    currencySymbol: ccy,
-    description: description
-  }
-)
+// export const agencyBankingDepositPayLoad = ({
+//   amount,
+//   requestId,
+//   ccy,
+//   customerId,
+//   clientPhone,
+//   billerCode,
+//   description
+// }) => (
+//   {
+//     toMemberId: "884",
+//     amount: amount,
+//     transferTypeId: "106",
+//     currencySymbol: ccy,
+//     description: description
+//   }
+// )
+// export const agencyBankingWithdrawPayLoad = ({
+//   amount,
+//   requestId,
+//   ccy,
+//   customerId,
+//   clientPhone,
+//   billerCode,
+//   description
+// }) => (
+//   {
+//     toMemberId: "142",
+//     amount: amount,
+//     transferTypeId: "121",
+//     currencySymbol: ccy,
+//     description: description
+//   }
+// )
 
 //RRA Ecobank
 export const buildRRAEcobankBillerPayload = ({
@@ -461,25 +461,25 @@ export const buildEcobankElecticityPayload = ({
   customerId,
   clientPhone
 }) => ({
-  toMemberId: "142",
+  toMemberId: "884",
   amount: amount,
-  transferTypeId: "125",
+  transferTypeId: "108",
   currencySymbol: "Rwf",
   description: "Agency Banking Electricity Payment",
   customValues: [
     {
       internalName: "meterNumber",
-      fieldId: "117",
+      fieldId: "86",
       value: customerId
     },
     {
       internalName: "trans_id",
-      fieldId: "118",
+      fieldId: "85",
       value: requestId
     },
     {
       internalName: "net_amount",
-      fieldId: "119",
+      fieldId: "87",
       value: amount
     }
   ]

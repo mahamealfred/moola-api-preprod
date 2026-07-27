@@ -8,6 +8,7 @@ let insertTransaction;
 import('../utils/logsData.js').then(mod => { insertTransaction = mod.insertTransaction });
 import CryptoJS from 'crypto-js';
 import logger from "../utils/logger.js";
+import { decrypt, encrypt } from "../utils/encryptAndDecryptGenerator.js";
 
 dotenv.config();
 const AGENT_CODE = process.env.AGENT_CODE;
@@ -15,6 +16,8 @@ const PIN = process.env.AGENT_PIN;
 const AFFCODE = 'ERW';
 const SOURCE_CODE = 'DDIN';
 const ccy = 'RWF';
+const key = process.env.AGENT_PIN
+ const sourceIp = process.env.SOURCE_IP
 // Helper function: choose delivery method based on biller code
 const getDeliveryMethod = (billerCode) => {
   switch (billerCode.toLowerCase()) {
@@ -216,7 +219,7 @@ export const ecobankBillPayamentService = async (
     return;
   }
 
-  const sourceIp = "10.8.245.9";
+ 
   const amountFormatted = parseFloat(amount).toFixed(2);
   const reqId = generateRequestId();
 
@@ -228,8 +231,7 @@ export const ecobankBillPayamentService = async (
     sourceIp
   );
 
-  const transactionTokenString =
-    sourceIp + reqId + AGENT_CODE + ccy + billerCode + amountFormatted + PIN;
+  const transactionTokenString = sourceIp + reqId + AGENT_CODE + ccy + billerCode + amountFormatted + PIN;
     console.log("Transaction token string:", transactionTokenString);
   const transactionToken = CryptoJS.SHA512(transactionTokenString).toString();
 
@@ -257,31 +259,39 @@ export const ecobankBillPayamentService = async (
     transactiontoken: transactionToken,
     header,
   };
+    const encrypted = await encrypt(JSON.stringify(payload), key)
 
   const config = {
     method: "post",
-    url: "https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/postbillpayment",
+    url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/secure/postbillpayment`,
     headers: { "Content-Type": "application/json" },
-    data: payload,
+    data: {
+        agentcode: `${process.env.AGENT_CODE}`,
+        payload: encrypted
+      },
   };
 
-  console.log("Initiating Ecobank bill payment with payload:", payload);
+  console.log("Initiating Ecobank bill payment with payload:", config);
   try {
     const axiosResponse = await axios.request(config);
     const responseData = axiosResponse.data;
 
-    logger.info("Bill payment response:", responseData);
+    const decrypted = await decrypt(responseData, key)
+    logger.info("Received response", decrypted);
+    const ecoResponse = JSON.parse(decrypted)
+
+    logger.info("EcoCash bill payament response:", ecoResponse);
 
     // Transaction/logging variables
     let transactionId = cyclosResp.data.id;
     let status = "failed";
-    let thirdpart_status = responseData?.header?.responsecode;
+    let thirdpart_status = ecoResponse?.header?.responsecode;
     let token = null;
     let description = `${billerCode} payment - Customer ID: ${customerId} - Amount: ${amountFormatted}`;
 
     // Final check before sending response
     if (!isResponseSent(res)) {
-      if (responseData?.header?.responsecode === "000") {
+      if (ecoResponse?.header?.responsecode === "000") {
         status = "successful";
         await updateLogs(transactionId, status, thirdpart_status, token, description);
         await updateTransfersTable(description, transactionId);
@@ -311,8 +321,8 @@ export const ecobankBillPayamentService = async (
         await Chargeback(transactionId);
         return res.status(400).json({
           success: false,
-          message: responseData?.header?.responsemessage || "Unknown error",
-          code: responseData?.header?.responsecode,
+          message: ecoResponse?.header?.responsemessage || "Unknown error",
+          code: ecoResponse?.header?.responsecode,
         });
       }
     }
@@ -322,7 +332,7 @@ export const ecobankBillPayamentService = async (
     });
 
     // Transaction/logging variables
-    let transactionId = error?.response?.data?.header?.transactionid || reqId;
+    let transactionId = cyclosResp?.data?.id || error?.response?.data?.header?.transactionid || reqId;
     let thirdpart_status = error?.response?.data?.header?.responsecode || error?.response?.status || "500";
     let status = "failed";
     let token = null;

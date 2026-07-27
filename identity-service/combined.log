@@ -276,3 +276,9 @@
 {"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"Corporate Test","phoneNumber":"0789595311","service":"identity-service","timestamp":"2026-07-12T20:49:49.344Z","userId":193}
 {"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-07-12T20:52:34.587Z"}
 {"agentCategory":"Corporate","level":"warn","message":"Successfully logged in","name":"Corporate Test","phoneNumber":"0789595311","service":"identity-service","timestamp":"2026-07-12T20:52:34.950Z","userId":193}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-07-23T18:18:20.096Z"}
+{"agentCategory":"Agent","level":"warn","message":"Successfully logged in","name":"Live Agent UAT","phoneNumber":"","service":"identity-service","timestamp":"2026-07-23T18:18:20.697Z","userId":4}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-07-26T13:28:17.239Z"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-07-26T13:28:17.692Z","username":"Mahame"}
+{"level":"info","message":"Login endpoint hit...","service":"identity-service","timestamp":"2026-07-26T13:28:37.599Z"}
+{"agentCategory":"Agent","level":"warn","message":"Successfully logged in","name":"Live Agent UAT","phoneNumber":"","service":"identity-service","timestamp":"2026-07-26T13:28:38.070Z","userId":4}

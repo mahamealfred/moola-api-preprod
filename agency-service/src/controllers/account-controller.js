@@ -22,8 +22,9 @@ const reqId = generateRequestId(); // or use uuid
 export const getEcoBankAccountBalance = async (req, res) => {
 
   logger.info(`Get Account Balance endpoint `);
-
-  const amountFormatted = parseFloat(amount).toFixed(2);
+ const requestId = generateRequestId();
+  //const requestToken = generateRequestToken(AFFCODE, requestId, AGENT_CODE, SOURCE_CODE, SOURCE_IP);
+  //const amountFormatted = parseFloat(amount).toFixed(2);
   const requestToken = generateRequestToken(
     AFFCODE,
     reqId,
@@ -33,12 +34,12 @@ export const getEcoBankAccountBalance = async (req, res) => {
   );
 
   // Generate transaction token: SHA512(IP + Request ID + Agent Code + ccy + senderaccount + amount + PIN)
-
+const ccy="RWF"
   const transactionTokenString =
-    SOURCE_IP + reqId + AGENT_CODE + ccy + "6775009514" + amountFormatted + PIN;
+    SOURCE_IP + reqId + AGENT_CODE + ccy + "6775027948"+ "100.00" + PIN;
   const transactionToken = CryptoJS.SHA512(transactionTokenString).toString();
 
-  const data = {
+  const payload = {
     header: {
       affcode: AFFCODE,
       requestId,
@@ -51,6 +52,8 @@ export const getEcoBankAccountBalance = async (req, res) => {
     },
     transactiontoken: transactionToken
   };
+  const encrypted = await encrypt(JSON.stringify(payload),key)
+  console.log("Encrepted data:",encrypted)
 
   const config = {
     method: 'post',
@@ -59,20 +62,27 @@ export const getEcoBankAccountBalance = async (req, res) => {
     headers: {
       'Content-Type': 'application/json'
     },
-    data
+    data:{
+      agentcode: `${process.env.AGENT_CODE}`,
+      payload: encrypted
+    }
   };
 
   try {
     const response = await axios.request(config);
-    logger.info("Account balance response received", response.data);
+    
+    const responseData=response.data
+    const decrypted=await decrypt(responseData,key)
+     logger.info("Received response", decrypted);
+    const ecoResponse=JSON.parse(decrypted)
 
-    if (response.data?.header?.responsecode === "000") {
-      return res.status(200).json(createResponse(true, 'banking.balance_retrieved_successfully', response.data, req.language));
+    if (ecoResponse?.header?.responsecode === "000") {
+      return res.status(200).json(createResponse(true, 'banking.balance_retrieved_successfully', ecoResponse, req.language));
     }
 
-    logger.warn("Failed to retrieve balance", response.data?.header?.responsemessage);
+    logger.warn("Failed to retrieve balance", ecoResponse?.header);
     return res.status(400).json(createErrorResponse('banking.balance_retrieval_failed', req.language, 400, {
-      apiMessage: response.data?.header?.responsemessage
+      apiMessage: ecoResponse?.header?.responsemessage
     }));
 
   } catch (e) {
@@ -244,7 +254,7 @@ export const validateExpressCashToken = async (req, res) => {
 
     const ccy = "RWF";
     const transactionTokenString =
-      SOURCE_IP + reqId + AGENT_CODE + ccy + "6775009514" + amountFormatted + PIN;
+      SOURCE_IP + reqId + AGENT_CODE + ccy + "6775027948" + amountFormatted + PIN;
 
     console.log("Transaction token string:", transactionTokenString);
     const transactionToken = CryptoJS.SHA512(transactionTokenString).toString();
@@ -266,13 +276,17 @@ export const validateExpressCashToken = async (req, res) => {
       transactionToken,
       header,
     };
-
+const encrypted = await encrypt(JSON.stringify(payload),key)
+  console.log("Encrepted data:",encrypted)
     const config = {
       method: "post",
-      url: "https://mule.ecobank.com/agencybanking/services/thirdpartyagencybanking/validatetoken",
+      url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/secure/validatetoken`,
       maxBodyLength: Infinity,
       headers: { "Content-Type": "application/json" },
-      data: payload,
+      data: {
+      agentcode: `${process.env.AGENT_CODE}`,
+      payload: encrypted
+    }
     };
 
     console.log("Request payload:", payload);
@@ -280,23 +294,26 @@ export const validateExpressCashToken = async (req, res) => {
 
     const response = await axios.request(config);
     const responseData = response.data;
+      const decrypted=await decrypt(responseData,key)
+     logger.info("Received response", decrypted);
+    const ecoResponse=JSON.parse(decrypted)
 
-    logger.info("Received response from Ecobank API", responseData);
+    logger.info("Received response from Ecobank API", ecoResponse);
 
-    if (responseData?.header?.responsecode === "000") {
+    if (ecoResponse?.header?.responsecode === "000") {
       return res.status(200).json(createResponse(true, 'banking.customer_details_retrieved', {
-        senderName: responseData?.sendername,
-        ccy: responseData?.ccy,
-        charge: responseData?.charge,
-        requestId: responseData?.header?.requestId,
-        tokenstatus: responseData?.tokenstatus
+        senderName: ecoResponse?.sendername,
+        ccy: ecoResponse?.ccy,
+        charge: ecoResponse?.charge,
+        requestId: ecoResponse?.header?.requestId,
+        tokenstatus: ecoResponse?.tokenstatus
       }, req.language));
     } else {
-      logger.error("Validation failed", responseData?.header);
-      console.log("Validation failed details:", responseData?.header);
+      logger.error("Validation failed", ecoResponse?.header);
+      console.log("Validation failed details:", ecoResponse?.header);
       return res.status(400).json({
         success: false,
-        message: responseData?.header?.responsemessage || 'Token validation failed',
+        message: ecoResponse?.header?.responsemessage || 'Token validation failed',
         statusCode: 400,
         data: null
       });

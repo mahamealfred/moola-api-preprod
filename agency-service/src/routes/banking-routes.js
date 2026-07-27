@@ -16,7 +16,7 @@ import { createResponse, createErrorResponse } from "@moola/shared";
 const router = express.Router();
 
 //Account Routes
-router.get("/thirdpartyagency/services/getbalance", getEcoBankAccountBalance);
+router.get("/thirdpartyagency/services/eco/getbalance", getEcoBankAccountBalance);
 router.post("/thirdpartyagency/services/validateidentity", validateIdentity);
 router.post("/thirdpartyagency/services/getcustomerdetails", getCustomerDetails);
 

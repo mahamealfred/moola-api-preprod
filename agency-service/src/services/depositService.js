@@ -4,6 +4,7 @@ import { generateRequestId, generateRequestToken, Chargeback } from "../utils/he
 import { insertLogs, updateTransfersTable } from "../utils/logsData.js";
 import dotenv from "dotenv";
 import CryptoJS from "crypto-js";
+import { decrypt, encrypt } from "../utils/encryptAndDecryptGenerator.js";
 
 dotenv.config();
 
@@ -14,7 +15,7 @@ const SOURCE_CODE = "DDIN";
 const AGENT_ACCOUNT = process.env.AGENT_ACCOUNT;
 const SOURCE_IP = process.env.SOURCE_IP; // Consistent source IP for EcoCash
 const CHANNEL = "API"; // Consistent channel for EcoCash
-
+const key = process.env.AGENT_PIN
 // EcoCash Deposit Service
 export const ecoCashDepositService = async (
   req,
@@ -91,25 +92,38 @@ export const ecoCashDepositService = async (
       transactiontoken: transactionToken,
       header,
     };
+    const encrypted = await encrypt(JSON.stringify(payload), key)
+    console.log("Encrepted data:", encrypted)
+    console.log("Request Token:", requestToken)
+    console.log("Transaction Token :", transactionTokenString)
+  
 
     const config = {
       method: "post",
-      url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/cashin`,
+      url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/secure/cashin`,
       headers: { "Content-Type": "application/json" },
-      data: payload,
+      data: {
+        agentcode: `${process.env.AGENT_CODE}`,
+        payload: encrypted
+      },
     };
 
-    logger.info("EcoCash deposit request:", { reqId, payload });
+    logger.info("EcoCash deposit request:", config);
+    console.log("EcoCash deposit pAYLOAD:", payload);
+     console.log("EcoCash deposit request:", config);
 
     const axiosResponse = await axios.request(config);
     const responseData = axiosResponse.data;
+    const decrypted = await decrypt(responseData, key)
+    logger.info("Received response", decrypted);
+    const ecoResponse = JSON.parse(decrypted)
 
-    logger.info("EcoCash deposit response:", responseData);
+    logger.info("EcoCash deposit response:", ecoResponse);
 
     const transactionId = responseCyclos?.data?.id;
-    const thirdpart_status = responseData?.header?.responsecode;
+    const thirdpart_status = ecoResponse?.header?.responsecode;
 
-    if (responseData?.header?.responsecode === "000") {
+    if (ecoResponse?.header?.responsecode === "000") {
       await insertLogs(
         transactionId,
         thirdpart_status,
@@ -155,8 +169,8 @@ export const ecoCashDepositService = async (
 
       return res.status(400).json({
         success: false,
-        message: responseData?.header?.responsemessage || "Cash deposit failed",
-        code: responseData?.header?.responsecode,
+        message: ecoResponse?.header?.responsemessage || "Cash deposit failed",
+        code: ecoResponse?.header?.responsecode,
       });
     }
   } catch (error) {
