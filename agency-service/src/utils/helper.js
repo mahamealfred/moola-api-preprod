@@ -146,10 +146,10 @@ export const Chargeback = async (transferId) => {
 
    await axios.request(config)
         .then((response) => {
-            //console.log("Chargeback",JSON.stringify(response.data));
+            console.log("Chargeback response:",JSON.stringify(response.data));
         })
         .catch((error) => {
-            console.log(error);
+            console.log("Error during charge back:",error);
         })
 };
 

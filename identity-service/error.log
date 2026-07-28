@@ -35,3 +35,5 @@
 {"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-07-12T18:41:37.971Z","username":"Mahame"}
 {"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-07-12T18:42:56.798Z","username":"acme-merchant"}
 {"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-07-26T13:28:17.692Z","username":"Mahame"}
+{"error":"read ECONNRESET","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-07-27T06:25:21.233Z","username":"liveagent"}
+{"error":"connect ECONNREFUSED 127.0.0.1:3306","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-07-27T06:25:24.737Z","username":"liveagent"}

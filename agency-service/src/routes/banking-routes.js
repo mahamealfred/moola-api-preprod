@@ -2,6 +2,7 @@ import express from "express";
 import { getCustomerDetails, getEcoBankAccountBalance, validateExpressCashToken, validateIdentity } from "../controllers/account-controller.js";
 import { checkComzaEligibility, getComzaLoanStatus, processComzaLoan, processComzaRepayment } from "../controllers/comza-controller.js";
 import { executeBillerPayment, executeBillPaymentEcoBank, getAllAgentTransactions, getBillerDetails, getBillerList, getBillers, getBillPaymentFee, getEcobankAirtimeBillers, getTransactionsById, validateBillEcobank, validateBiller } from "../controllers/payment-controller.js";
+import { getBillerDetails as getBillerDetailsMiddleware } from "../middleware/getBillerDetails.js";
 import { executeEcoCashIn, executeEcoCashOut, executeEcoCashOutExpressCashToken, openAccount } from "../controllers/banking-controller.js";
 import { loadTariffs } from "../utils/loadTariffs.js";
 import { ddinPindoBulkSmsPaymentForCorporate, ddinPindoSingleSmsPaymentForCorporate } from "../controllers/smsController.js";
@@ -33,7 +34,7 @@ router.post("/thirdpartyagency/services/execute/withdraw", executeEcoCashOut);
 router.post("/thirdpartyagency/services/execute/redeemtoken", executeEcoCashOutExpressCashToken);
 
 //Bill validation and pyment routes
-router.post("/thirdpartyagency/services/validate/biller", validateBiller);
+router.post("/thirdpartyagency/services/validate/biller", getBillerDetailsMiddleware, validateBiller);
 router.post("/thirdpartyagency/services/execute/bill-payment", advancedTransactionLimiter(), executeBillerPayment);
 //Bulk -sms
 router.post("/thirdpartyagency/services/execute/bulk-sms", advancedTransactionLimiterforSMS(), ddinPindoBulkSmsPaymentForCorporate);

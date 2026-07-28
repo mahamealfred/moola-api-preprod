@@ -493,3 +493,15 @@
 {"error":"Request failed.","level":"error","message":"Bill payment failed","service":"agency-service","timestamp":"2026-07-26T13:42:15.875Z"}
 {"error":"Request failed.","level":"error","message":"Bill payment failed","service":"agency-service","timestamp":"2026-07-26T13:45:43.649Z"}
 {"error":"decrypt is not defined","level":"error","message":"Bill payment failed","service":"agency-service","timestamp":"2026-07-26T13:50:19.004Z"}
+{"error":"connect ETIMEDOUT 156.0.83.44:443","level":"error","message":"Bill payment validation failed","service":"agency-service","timestamp":"2026-07-28T14:50:56.833Z"}
+{"error":"connect ETIMEDOUT 156.0.83.44:443","level":"error","message":"Failed to fetch biller details","service":"agency-service","timestamp":"2026-07-28T14:58:41.134Z"}
+{"error":"connect ETIMEDOUT 156.0.83.44:443","level":"error","message":"Failed to fetch biller details","service":"agency-service","timestamp":"2026-07-28T14:59:02.859Z"}
+{"error":"connect ETIMEDOUT 156.0.83.44:443","level":"error","message":"Failed to fetch biller details","service":"agency-service","timestamp":"2026-07-28T14:59:27.191Z"}
+{"error":"connect ETIMEDOUT 156.0.83.44:443","level":"error","message":"Failed to fetch biller details","service":"agency-service","timestamp":"2026-07-28T14:59:54.126Z"}
+{"error":"connect ETIMEDOUT 156.0.83.44:443","level":"error","message":"Failed to fetch biller details","service":"agency-service","timestamp":"2026-07-28T15:00:23.800Z"}
+{"error":"Cannot read properties of undefined (reading 'billFormData')","level":"error","message":"Validation routing failed f","service":"agency-service","timestamp":"2026-07-28T15:31:23.043Z"}
+{"error":"Invalid Payload","level":"error","message":"Bill payment validation failed","service":"agency-service","timestamp":"2026-07-28T15:33:04.888Z"}
+{"error":"Invalid Payload","level":"error","message":"Bill payment validation failed","service":"agency-service","timestamp":"2026-07-28T15:34:34.369Z"}
+{"error":"Invalid Payload","level":"error","message":"Bill payment validation failed","service":"agency-service","timestamp":"2026-07-28T15:35:57.845Z"}
+{"error":"Unexpected token 'o', \"[object Obj\"... is not valid JSON","level":"error","message":"Validation routing failed f","service":"agency-service","timestamp":"2026-07-28T15:37:43.170Z"}
+{"error":"Invalid Payload","level":"error","message":"Bill payment validation failed","service":"agency-service","timestamp":"2026-07-28T15:38:39.001Z"}

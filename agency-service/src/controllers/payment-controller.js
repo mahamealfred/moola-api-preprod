@@ -166,31 +166,12 @@ export const validateBillEcobank = async (req, res) => {
         return res.status(400).json(createErrorResponse('validation.missing_biller_fields', req.language, 400));
     }
 
-    // const header = {
-    //     sourceCode: 'DDIN',
-    //     affcode: 'ERW',
-    //     requestId: 'D' + Date.now(),
-    //     agentcode: AGENT_CODE,
-    //     requesttype: 'VALIDATE',
-    //     sourceIp: '10.8.245.9',
-    //     channel: 'API',
-    // };
-
-    // const tokenString =
-    //     header.affcode +
-    //     header.requestId +
-    //     header.agentcode +
-    //     header.sourceCode +
-    //     header.sourceIp;
-
-
-    // const requestToken = crypto.createHash('sha512').update(tokenString).digest('hex');
-    // header.requestToken = requestToken;
-
-
+    if (req.billerDetails) {
+        logger.info('Using biller details from getBillerDetails middleware', req.billerDetails);
+    }
 
     const requestId = generateRequestId();
-    const sourceIp = req.ip || req.connection.remoteAddress; // Make sure to get sourceIp
+    //const sourceIp = req.ip || req.connection.remoteAddress; // Make sure to get sourceIp
     const requestToken = generateRequestToken(AFFCODE, requestId, AGENT_CODE, SOURCE_CODE, SOURCE_IP);
     console.log("Generated request token:", requestToken);
     // Then create the header object
@@ -204,22 +185,17 @@ export const validateBillEcobank = async (req, res) => {
         sourceIp: SOURCE_IP, // Make sure sourceIp is defined
         channel: CHANNEL,
     };
-
+const billerDetailsFormData=req.billerDetails.billFormData
 
     const payload = {
-        formData: [
-            {
-                fieldName: 'EMAIL',
-                fieldValue: 'mahamealfred@gmail.com', // Can be made dynamic if needed
-            },
-            {
-                fieldName: 'CUSTOMERID',
-                fieldValue: customerId,
-            },
-            {
-                fieldName: 'LAST4DIGITS',
-                fieldValue: '1234', // Also can be dynamic if needed
-            },
+//         formData: billerDetailsFormData.map(item => ({
+//     fieldName: item.fieldName,
+//     fieldValue: "" // Initialize with empty string or you can set default values if needed
+//   })),
+        formData:[{
+            fieldName:billerDetailsFormData[0].fieldName,
+            fieldValue:customerId
+        }
         ],
         billerCode,
         productCode,
@@ -243,7 +219,9 @@ export const validateBillEcobank = async (req, res) => {
         // httpsAgent: agent
     };
 
-    console.log("Validation request payload:", config);
+     console.log("Validation request payload:", payload);
+
+    console.log("Validation request:", config);
 
     try {
         const response = await axios.request(config);
@@ -880,7 +858,7 @@ export const getBillerDetails = async (req, res) => {
     const header = {
         sourceCode: 'DDIN',
         affcode: 'ERW',
-        requestId: 'A' + Date.now(),
+        requestId: 'D' + Date.now(),
         agentcode: AGENT_CODE,
         requesttype: 'VALIDATE',
         sourceIp: SOURCE_IP,
@@ -901,34 +879,41 @@ export const getBillerDetails = async (req, res) => {
         billercode: billerCode,
         header,
     };
-
+ const encrypted = await encrypt(JSON.stringify(payload),key)
+      console.log("Encrepted data:",encrypted)
     const config = {
         method: 'post',
         maxBodyLength: Infinity,
-        url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/getbillerdetails`,
+        url: `${process.env.ECOBANK_BASE_URL}/agencybanking/services/thirdpartyagencybanking/secure/getbillerdetails`,
         headers: {
             'Content-Type': 'application/json',
         },
-        data: payload,
+        data: {
+            agentcode:`${process.env.AGENT_CODE}`,
+            payload: encrypted
+        },
     };
 
     try {
         const response = await axios.request(config);
         const responseData = response.data;
+        const decrypted=await decrypt(responseData,key)
+        logger.info("Received response", decrypted);
+        const ecoResponse=JSON.parse(decrypted)
 
-        logger.info('Biller details fetched successfully', { responseData });
+        logger.info('Biller details fetched successfully', ecoResponse);
 
-        if (responseData?.header?.responsecode === '000') {
+        if (ecoResponse?.header?.responsecode === '000') {
             return res.status(200).json({
                 success: true,
                 message: 'Biller details retrieved successfully',
-                data: responseData,
+                data: ecoResponse,
             });
         } else {
             return res.status(400).json({
                 success: false,
-                message: responseData?.header?.responsemessage,
-                code: responseData?.header?.responsecode,
+                message: ecoResponse?.header?.responsemessage,
+                code: ecoResponse?.header?.responsecode,
             });
         }
     } catch (error) {

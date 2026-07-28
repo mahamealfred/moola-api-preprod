@@ -14,7 +14,7 @@ const AFFCODE = "ERW";
 const SOURCE_CODE = "DDIN";
 const SOURCE_IP = process.env.SOURCE_IP; // Consistent source IP for EcoCash
 const CHANNEL = "API"; // Changed from "MOBILE" to "API" for consistency
-const AGENT_ACCOUNT = process.env.AGENT_ACCOUNT_CASH_OUT;
+const AGENT_ACCOUNT = process.env.AGENT_ACCOUNT;
 //const key = deriveKey(process.env.AGENT_PIN)
 const key=process.env.AGENT_PIN
 const reqId = generateRequestId(); // or use uuid
@@ -36,7 +36,7 @@ export const getEcoBankAccountBalance = async (req, res) => {
   // Generate transaction token: SHA512(IP + Request ID + Agent Code + ccy + senderaccount + amount + PIN)
 const ccy="RWF"
   const transactionTokenString =
-    SOURCE_IP + reqId + AGENT_CODE + ccy + "6775027948"+ "100.00" + PIN;
+    SOURCE_IP + reqId + AGENT_CODE +''+''+''+ PIN;
   const transactionToken = CryptoJS.SHA512(transactionTokenString).toString();
 
   const payload = {
@@ -92,6 +92,8 @@ const ccy="RWF"
     }));
   }
 };
+
+
 
 
 export const validateIdentity = async (req, res) => {
