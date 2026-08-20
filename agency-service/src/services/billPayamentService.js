@@ -9,6 +9,7 @@ import('../utils/logsData.js').then(mod => { insertTransaction = mod.insertTrans
 import CryptoJS from 'crypto-js';
 import logger from "../utils/logger.js";
 import { decrypt, encrypt } from "../utils/encryptAndDecryptGenerator.js";
+import { builderForCanalPlus, builderForElectricity, builderForIremboPay, builderForRRA, builderForWasac } from "../utils/formDataBuilder.js";
 
 dotenv.config();
 const AGENT_CODE = process.env.AGENT_CODE;
@@ -245,12 +246,35 @@ export const ecobankBillPayamentService = async (
     channel: "API",
     requestToken,
   };
-
+ let formData=[]
+    if(billerCode=="EUCL_ERW"){
+      formData=builderForElectricity(customerId)
+    }
+    else if(billerCode=="RRA"){
+       formData=builderForRRA(customerId)
+    }
+     else if(billerCode=="RWANDA_WASAC"){
+       formData=builderForWasac(customerId)
+    }
+      else if(billerCode=="CANALPLUS"){
+       formData=builderForCanalPlus(customerId)
+    }
+      else if(billerCode=="IREMBO_PAY"){
+       formData=builderForIremboPay(customerId)
+    }
+     //   else if(billerCode=="RNIT"){
+    //    formData=builderForRNIT(customerId, billerDetailsFormData, telEmail,names, nationalId,identityType,accountNumber,gender)
+    // }
+    // 
+    // 
+    else{
+        return res.status(400).json({
+                success: false,
+                message: "Failed to validate biller: Please contact DDIN for support.",  
+            });
+    }
   const payload = {
-    formData: [
-      { fieldName: "EMAIL", fieldValue: email },
-      { fieldName: "Customer No/Smart Card No", fieldValue: customerId },
-    ],
+    formData: formData,
     billerCode,
     productCode: productCode,
     amount: amountFormatted,
@@ -270,18 +294,18 @@ export const ecobankBillPayamentService = async (
         payload: encrypted
       },
   };
-
+ console.log("Ecobank bill payment Request Payload", payload)
   console.log("Initiating Ecobank bill payment with payload:", config);
   try {
     const axiosResponse = await axios.request(config);
     const responseData = axiosResponse.data;
 
     const decrypted = await decrypt(responseData, key)
-    logger.info("Received response", decrypted);
+    
     const ecoResponse = JSON.parse(decrypted)
 
-    logger.info("EcoCash bill payament response:", ecoResponse);
-
+    logger.info("EcoBank bill payment response:", ecoResponse);
+    console.log("Ecobank bill payment response", ecoResponse)
     // Transaction/logging variables
     let transactionId = cyclosResp.data.id;
     let status = "failed";

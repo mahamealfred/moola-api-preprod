@@ -28,7 +28,7 @@ const loginService = async (req, res, username, password) => {
         // Only process if customValues exists and has items
         if (customValues.length > 0) {
             const categoryField = customValues.find(field => field.internalName === 'agent_category');
-            const phoneField = customValues.find(field => field.internalName === 'Phone_User_ID');
+            const phoneField = customValues.find(field => field.internalName === 'mobilePhone');
             
             agentCategory = categoryField?.value || "";
             phoneNumber = phoneField?.value || "";

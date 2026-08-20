@@ -147,7 +147,7 @@ export const ecoCashDepositService = async (
           transactionId,
           amount: amountFormatted,
           description,
-          ecoResponse: responseData,
+          ecoResponse: ecoResponse,
         },
       });
     } else {

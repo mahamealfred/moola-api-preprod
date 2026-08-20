@@ -409,8 +409,8 @@ export const executeEcoCashOutExpressCashToken = async (req, res) => {
           err ? reject(err) : resolve(user)
         )
       );
-
-      userId = decodedToken.id || 0;
+console.log("decoded token:",decodedToken)
+      userId = decodedToken.id ;
       agent_name = decodedToken.name || 'UnknownAgent';
     }
   } catch (err) {
@@ -418,15 +418,15 @@ export const executeEcoCashOutExpressCashToken = async (req, res) => {
     // Continue with default values
   }
 
-  let description = `EcoCash withdraw - Amount: ${amount}, Receiver: ${receivername}, Phone: ${thirdpartyphonenumber}, Token: ${cashToken}, Currency: ${ccy}`;
-  
+  let description = `EcoBank Cash withdraw - Amount: ${amount}, Receiver: ${receivername}, Phone: ${thirdpartyphonenumber}, Token: ${cashToken}, Currency: ${ccy}`;
+  console.log("agentid:",userId)
   const payload = buildEcoCashOutPayload({
     amount,
     receivername,
     thirdpartyphonenumber,
     cashToken,
     ccy,
-    subagentcode: userId || 0 // Default to 0 if userId is null
+    subagentcode: userId // Default to 0 if userId is null
   });
 
   const config = {

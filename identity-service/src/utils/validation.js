@@ -79,11 +79,11 @@ const validateChangePassword = (data) => {
       'string.empty': 'Current password is required',
     }),
     newPassword: Joi.string()
-      .pattern(new RegExp('^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^\\w\\s]).{8,}$'))
+      .pattern(new RegExp('^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^\\w\\s]).{5,}$'))
       .required()
       .invalid(Joi.ref('currentPassword'))
       .messages({
-        'string.pattern.base': 'Password must be at least 8 characters long and include uppercase, lowercase, number, and special character.',
+        'string.pattern.base': 'Password must be at least 5 characters long and include uppercase, lowercase, number, and special character.',
         'string.empty': 'New password is required',
         'any.invalid': 'New password must be different from the current password',
       }),

@@ -13,6 +13,7 @@ import { buildAirtimePayload, buildEcobankCanalPlusPayload, buildEcobankElectici
 import { ecobankBillPayamentService, fdiBillPayamentService } from '../services/billPayamentService.js';
 import https from "https";
 import { decrypt, encrypt } from '../utils/encryptAndDecryptGenerator.js';
+import { builderForCanalPlus, builderForElectricity, builderForIremboPay, builderForRNIT, builderForRRA, builderForWasac } from '../utils/formDataBuilder.js';
 dotenv.config();
 
 
@@ -23,7 +24,7 @@ const SOURCE_CODE = 'DDIN';
 const SOURCE_IP = process.env.SOURCE_IP; // Consistent source IP for EcoCash
 const CHANNEL = "API"; // Changed from "MOBILE" to "API" for consistency
 const AGENT_ACCOUNT = process.env.AGENT_ACCOUNT_CASH_OUT;
-const key=process.env.AGENT_PIN
+const key = process.env.AGENT_PIN
 
 const agent = new https.Agent({
     rejectUnauthorized: false,  // WARNING: disables SSL verification
@@ -39,7 +40,7 @@ export const validateBiller = async (req, res) => {
     // Billers that go through FDI
     const fdiBillers = ['tax', 'airtime', 'paytv', 'electricity'];
     // Billers that go through FDI
-    const ecoBillers = ['RRA', 'RWANDA_WASAC', 'IREMBOPAY', 'EUCL_ERW', 'ELEC', 'STTV', 'RNIT', 'GTP-LOAD', 'CANALPLUS'];
+    const ecoBillers = ['RRA', 'RWANDA_WASAC', 'IREMBO_PAY', 'EUCL_ERW', 'ELEC', 'STTV', 'RNIT', 'GTP-LOAD', 'CANALPLUS'];
     try {
         if (fdiBillers.includes(billerCode)) {
 
@@ -185,18 +186,41 @@ export const validateBillEcobank = async (req, res) => {
         sourceIp: SOURCE_IP, // Make sure sourceIp is defined
         channel: CHANNEL,
     };
-const billerDetailsFormData=req.billerDetails.billFormData
-
+   // const billerDetailsFormData = req.billerDetails.billFormData
+    let formData=[]
+    if(billerCode=="EUCL_ERW"){
+      formData=builderForElectricity(customerId)
+    }
+    else if(billerCode=="RRA"){
+       formData=builderForRRA(customerId)
+    }
+     else if(billerCode=="RWANDA_WASAC"){
+       formData=builderForWasac(customerId)
+    }
+      else if(billerCode=="CANALPLUS"){
+       formData=builderForCanalPlus(customerId)
+    }
+      else if(billerCode=="IREMBO_PAY"){
+       formData=builderForIremboPay(customerId)
+    }
+    //   else if(billerCode=="RNIT"){
+    //    formData=builderForRNIT(customerId, billerDetailsFormData, telEmail,names, nationalId,identityType,accountNumber,gender)
+    // }
+    // 
+    // 
+    else{
+        return res.status(400).json({
+                success: false,
+                message: "Failed to validate biller: Please contact DDIN for support.",  
+            });
+    }
+    
     const payload = {
-//         formData: billerDetailsFormData.map(item => ({
-//     fieldName: item.fieldName,
-//     fieldValue: "" // Initialize with empty string or you can set default values if needed
-//   })),
-        formData:[{
-            fieldName:billerDetailsFormData[0].fieldName,
-            fieldValue:customerId
-        }
-        ],
+        //     formData: billerDetailsFormData.map(item => ({
+        //     fieldName: item.fieldName,
+        //     fieldValue: "" // Initialize with empty string or you can set default values if needed
+        //   })),
+        formData: formData,
         billerCode,
         productCode,
         amount: amount, // Make dynamic if needed
@@ -219,15 +243,15 @@ const billerDetailsFormData=req.billerDetails.billFormData
         // httpsAgent: agent
     };
 
-     console.log("Validation request payload:", payload);
+    console.log("Validation request payload:", payload);
 
     console.log("Validation request:", config);
 
     try {
         const response = await axios.request(config);
         const responseData = response.data;
-        const decrypted=await decrypt(responseData,key)
-       const ecoResponse=JSON.parse(decrypted)
+        const decrypted = await decrypt(responseData, key)
+        const ecoResponse = JSON.parse(decrypted)
         logger.info('Bill payment validation response', ecoResponse);
 
         if (ecoResponse?.header?.responsecode === '000') {
@@ -237,7 +261,7 @@ const billerDetailsFormData=req.billerDetails.billFormData
                 productName: productCode,
                 customerId: customerId,
                 customerName: ecoResponse.beneficiaryname,
-                maxAmount:ecoResponse.amount,
+                maxAmount: ecoResponse.amount,
                 fee: ecoResponse.fee,
                 requestId: ecoResponse.header.requestId,
             }, req.language));
@@ -302,7 +326,7 @@ export const executeBillerPayment = async (req, res) => {
     // Billers that go through FDI
     const fdiBillers = ['tax', 'airtime', 'paytv', 'electricity'];
     // Billers that go through FDI
-    const ecoBillers = ['RRA', 'RWANDA_WASAC', 'EUCL_ERW', 'IREMBOPAY', 'ELEC', 'STTV', 'RNIT', 'GTP-LOAD', 'CANALPLUS'];
+    const ecoBillers = ['RRA', 'RWANDA_WASAC', 'EUCL_ERW', 'IREMBO_PAY', 'STTV', 'RNIT', 'GTP-LOAD', 'CANALPLUS'];
     try {
         if (fdiBillers.includes(billerCode)) {
 
@@ -405,7 +429,7 @@ export const executeBillPaymentEcoBank = async (req, res) => {
                 ? buildEcobankStartimePayload({ amount, requestId, ccy, customerId, clientPhone })
                 : billerCode === "RWANDA_WASAC"
                     ? buildEcobankWasacPayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
-                    : billerCode === "IREMBOPAY"
+                    : billerCode === "IREMBO_PAY"
                         ? buildEcobankIremboPayPayload({ amount, requestId, ccy, customerId, clientPhone, agentCategory })
                         :
                         billerCode === "CANALPLUS"
@@ -879,8 +903,8 @@ export const getBillerDetails = async (req, res) => {
         billercode: billerCode,
         header,
     };
- const encrypted = await encrypt(JSON.stringify(payload),key)
-      console.log("Encrepted data:",encrypted)
+    const encrypted = await encrypt(JSON.stringify(payload), key)
+    console.log("Encrepted data:", encrypted)
     const config = {
         method: 'post',
         maxBodyLength: Infinity,
@@ -889,7 +913,7 @@ export const getBillerDetails = async (req, res) => {
             'Content-Type': 'application/json',
         },
         data: {
-            agentcode:`${process.env.AGENT_CODE}`,
+            agentcode: `${process.env.AGENT_CODE}`,
             payload: encrypted
         },
     };
@@ -897,9 +921,9 @@ export const getBillerDetails = async (req, res) => {
     try {
         const response = await axios.request(config);
         const responseData = response.data;
-        const decrypted=await decrypt(responseData,key)
+        const decrypted = await decrypt(responseData, key)
         logger.info("Received response", decrypted);
-        const ecoResponse=JSON.parse(decrypted)
+        const ecoResponse = JSON.parse(decrypted)
 
         logger.info('Biller details fetched successfully', ecoResponse);
 
@@ -953,8 +977,8 @@ export const getBillers = async (req, res) => {
 
     const payload = { header };
 
-      const encrypted = await encrypt(JSON.stringify(payload),key)
-      console.log("Encrepted data:",encrypted)
+    const encrypted = await encrypt(JSON.stringify(payload), key)
+    console.log("Encrepted data:", encrypted)
 
     const config = {
         method: 'post',
@@ -964,17 +988,17 @@ export const getBillers = async (req, res) => {
             'Content-Type': 'application/json',
         },
         data: {
-      agentcode: `${process.env.AGENT_CODE}`,
-      payload: encrypted
-    }
+            agentcode: `${process.env.AGENT_CODE}`,
+            payload: encrypted
+        }
     };
 
     try {
         const response = await axios.request(config);
         const responseData = response.data;
-        const decrypted=await decrypt(responseData,key)
+        const decrypted = await decrypt(responseData, key)
         logger.info("Received response", decrypted);
-        const ecoResponse=JSON.parse(decrypted)
+        const ecoResponse = JSON.parse(decrypted)
 
         logger.info('Fetched agent billers', ecoResponse);
 

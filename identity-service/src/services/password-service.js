@@ -6,6 +6,17 @@ import { createResponse, createErrorResponse } from "@moola/shared";
 import dotenv from "dotenv";
 dotenv.config();
 
+// Cyclos changeCredentials always returns HTTP 200 with a PasswordStatusEnum
+// code in the SOAP body rather than a SOAP Fault. "SUCCESS" means the password
+// was actually changed; any other value is a rejection reason.
+const CYCLOS_CHANGE_CREDENTIALS_SUCCESS = "SUCCESS";
+const CYCLOS_CHANGE_CREDENTIALS_ERRORS = {
+  INVALID_CREDENTIALS: "Current password is incorrect.",
+  MAX_ATTEMPTS_REACHED: "Too many failed attempts. Please try again later.",
+  PASSWORD_ALREADY_USED: "New password was used recently. Please choose a different password.",
+  INVALID_PATTERN: "New password does not meet the required format.",
+};
+
 const changePasswordService = async (req, res, userId, principal, currentPassword, newPassword) => {
   const language = req.language || "en";
 
@@ -21,8 +32,24 @@ const changePasswordService = async (req, res, userId, principal, currentPasswor
     data,
   };
 
+  const parser = new xml2js.Parser({
+    explicitArray: false,
+    tagNameProcessors: [xml2js.processors.stripPrefix],
+  });
+
   try {
-    await axios.request(config);
+    const response = await axios.request(config);
+
+    const result = await parser.parseStringPromise(response.data || "");
+    const returnCode = result?.Envelope?.Body?.changeCredentialsResponse?.return;
+
+    if (returnCode !== CYCLOS_CHANGE_CREDENTIALS_SUCCESS) {
+      logger.error("Cyclos rejected password change", { userId, principal, returnCode });
+      return res.status(400).json({
+        success: false,
+        message: CYCLOS_CHANGE_CREDENTIALS_ERRORS[returnCode] || "Unable to change password. Please check your current password and try again.",
+      });
+    }
 
     // Invalidate existing refresh tokens so stale sessions built on the old
     // Cyclos credentials (embedded as userAuth) can't silently keep refreshing.
@@ -31,11 +58,6 @@ const changePasswordService = async (req, res, userId, principal, currentPasswor
     logger.warn("Password changed successfully", { userId, principal });
     return res.status(200).json(createResponse(true, "authentication.password_changed", {}, language));
   } catch (error) {
-    const parser = new xml2js.Parser({
-      explicitArray: false,
-      tagNameProcessors: [xml2js.processors.stripPrefix],
-    });
-
     try {
       const result = await parser.parseStringPromise(error.response?.data || "");
       const fault = result.Envelope?.Body?.Fault;

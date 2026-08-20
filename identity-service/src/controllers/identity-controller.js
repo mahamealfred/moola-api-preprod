@@ -294,6 +294,7 @@ const changePassword = async (req, res) => {
         }
         const { currentPassword, newPassword } = req.body;
         const { id: userId, username } = req.user;
+        console.log("user id",userId, username)
 
         await changePasswordService(req, res, userId, username, currentPassword, newPassword);
 

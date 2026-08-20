@@ -37,3 +37,18 @@
 {"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-07-26T13:28:17.692Z","username":"Mahame"}
 {"error":"read ECONNRESET","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-07-27T06:25:21.233Z","username":"liveagent"}
 {"error":"connect ECONNREFUSED 127.0.0.1:3306","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-07-27T06:25:24.737Z","username":"liveagent"}
+{"level":"error","message":"Cyclos rejected password change","principal":"liveagent","returnCode":"INVALID_CREDENTIALS","service":"identity-service","timestamp":"2026-08-03T08:11:51.829Z","userId":4}
+{"level":"error","message":"Cyclos rejected password change","principal":"liveagent","returnCode":"INVALID_CREDENTIALS","service":"identity-service","timestamp":"2026-08-03T08:22:30.732Z","userId":4}
+{"level":"error","message":"Cyclos rejected password change","principal":"liveagent","returnCode":"SUCCESS","service":"identity-service","timestamp":"2026-08-03T08:23:19.283Z","userId":4}
+{"level":"error","message":"Cyclos rejected password change","principal":"liveagent","returnCode":"INVALID_CREDENTIALS","service":"identity-service","timestamp":"2026-08-03T08:24:01.527Z","userId":4}
+{"level":"error","message":"Cyclos rejected password change","principal":"liveagent","returnCode":"INVALID_CREDENTIALS","service":"identity-service","timestamp":"2026-08-03T08:24:16.306Z","userId":4}
+{"level":"error","message":"Cyclos rejected password change","principal":"liveagent","returnCode":"SUCCESS","service":"identity-service","timestamp":"2026-08-03T08:24:36.548Z","userId":4}
+{"error":"mobilePhone is not defined","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-08-03T08:41:31.286Z","username":"liveagent"}
+{"error":"mobilePhone is not defined","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-08-03T08:41:42.650Z","username":"liveagent"}
+{"error":"mobilePhone is not defined","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-08-03T08:42:03.248Z","username":"liveagent"}
+{"error":"mobilePhone is not defined","level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-08-03T08:42:30.123Z","username":"liveagent"}
+{"level":"error","message":"Cyclos rejected password change","principal":"liveagent","returnCode":"INVALID_CREDENTIALS","service":"identity-service","timestamp":"2026-08-03T08:44:34.653Z","userId":4}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-08-03T09:07:23.465Z","username":"liveagent"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-08-03T10:32:42.596Z","username":"liveagent"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-08-03T11:02:28.574Z","username":"KAYUMBA"}
+{"error":{"errorCode":"INVALID_CREDENTIALS","errorDetails":"Invalid username / password"},"level":"error","message":"Error during login:","service":"identity-service","timestamp":"2026-08-03T12:06:15.146Z","username":"liveagent"}

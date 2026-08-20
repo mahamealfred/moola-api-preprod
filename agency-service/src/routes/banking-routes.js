@@ -34,7 +34,7 @@ router.post("/thirdpartyagency/services/execute/withdraw", executeEcoCashOut);
 router.post("/thirdpartyagency/services/execute/redeemtoken", executeEcoCashOutExpressCashToken);
 
 //Bill validation and pyment routes
-router.post("/thirdpartyagency/services/validate/biller", getBillerDetailsMiddleware, validateBiller);
+router.post("/thirdpartyagency/services/validate/biller", validateBiller);
 router.post("/thirdpartyagency/services/execute/bill-payment", advancedTransactionLimiter(), executeBillerPayment);
 //Bulk -sms
 router.post("/thirdpartyagency/services/execute/bulk-sms", advancedTransactionLimiterforSMS(), ddinPindoBulkSmsPaymentForCorporate);

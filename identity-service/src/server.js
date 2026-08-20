@@ -108,7 +108,6 @@ app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
   
 // Apply rate limiter to sensitive routes
 app.use("/api/agency/auth/register", sensitiveEndpointsLimiter);
-app.use("/api/agency/profile/change-password", sensitiveEndpointsLimiter);
 
 // Routes
 app.use("/api/agency/auth", routes);
